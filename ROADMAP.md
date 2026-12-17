@@ -26,13 +26,13 @@ Durum: ⬜ Başlamadı · 🟦 Sürüyor · ✅ Bitti
 ## Faz 2 – Hata Düzeltme ve Temel Eksikler (Hafta 1–2) 🔴
 | # | İş | Öncelik | Durum |
 |---|----|---------|-------|
-| 2.1 | `app.py:519` `url_for("hatlar")` → `public_hatlar` | 🔴 | ⬜ |
-| 2.2 | Eksik `templates/ai_yol_tarifi_sonuc.html` şablonunu oluştur | 🔴 | ⬜ |
-| 2.3 | `database/schema.sql` doldur (tablolar, FK, indeksler, örnek veri) | 🟠 | ⬜ |
-| 2.4 | `requirements.txt` tamamla ve sürümleri sabitle (`pandas`, `openpyxl`, `openai`, `python-dotenv`, `gunicorn`…) | 🟠 | ⬜ |
-| 2.5 | `try/finally` eksik route'ları düzelt (bağlantı sızıntısı) | 🟠 | ⬜ |
-| 2.6 | `.env.example` ve README'ye kurulum adımları | 🟡 | ⬜ |
-| 2.7 | Boş `static/js/script.js`, kök dizindeki kopya Excel'ler ve `doc` dosyasını temizle | 🟢 | ⬜ |
+| 2.1 | `app.py:519` `url_for("hatlar")` → `public_hatlar` | 🔴 | ✅ |
+| 2.2 | Eksik `templates/ai_yol_tarifi_sonuc.html` şablonunu oluştur | 🔴 | ✅ |
+| 2.3 | `database/schema.sql` doldur (tablolar, FK, indeksler, örnek veri) | 🟠 | ✅ |
+| 2.4 | `requirements.txt` tamamla ve sürümleri sabitle (`pandas`, `openpyxl`, `openai`, `python-dotenv`, `gunicorn`…) | 🟠 | ✅ |
+| 2.5 | `try/finally` eksik route'ları düzelt (bağlantı sızıntısı) | 🟠 | ✅ |
+| 2.6 | `.env.example` ve README'ye kurulum adımları | 🟡 | ✅ |
+| 2.7 | Boş `static/js/script.js`, kök dizindeki kopya Excel'ler ve `doc` dosyasını temizle | 🟢 | ✅ |
 
 ---
 
