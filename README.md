@@ -51,6 +51,38 @@ This project was developed to digitalize urban transportation management by prov
 
 ---
 
+# ⚙️ Installation
+
+```bash
+# 1) Clone and create a virtual environment
+git clone https://github.com/EmreBEYS/MOTAS-Smart-Dispatch-System.git
+cd MOTAS-Smart-Dispatch-System
+python -m venv venv
+venv\Scripts\activate          # Linux/macOS: source venv/bin/activate
+pip install -r requirements.txt
+
+# 2) Create the database and schema (PostgreSQL)
+createdb motas
+psql -d motas -f database/schema.sql
+
+# 3) Configure environment variables
+cp .env.example ai.env          # then edit ai.env (SECRET_KEY, DATABASE_URL, OPENAI_API_KEY)
+python -c "import secrets; print(secrets.token_hex(32))"   # use as SECRET_KEY
+
+# 4) Run
+python app.py                   # http://127.0.0.1:5001
+```
+
+- `SECRET_KEY` is **required**; the app refuses to start without it.
+- For local `http` development set `SESSION_COOKIE_SECURE=false` in `ai.env`.
+- To create an admin: register via `/register`, then run  
+  `UPDATE users SET role_id = 1 WHERE email = 'you@example.com';`
+- Upgrading an older database with plain-text passwords:  
+  `python database/migrate_password_hash.py` (then re-run with `--drop-plain`).
+- Tests: `pip install -r requirements-dev.txt && pytest`
+
+---
+
 # 📁 Project Structure
 
 ```

@@ -1,0 +1,28 @@
+{% extends 'base.html' %} {% block title %}Yol Tarifi{% endblock %} {% block content %}
+
+<section class="container" style="padding: 40px 0;">
+
+    <div class="ai-cevap-kutusu">
+        <div class="ai-cevap-header">
+            <div class="ai-icon">
+                <i class="fa-solid fa-route"></i>
+            </div>
+
+            <div>
+                <h3>Önerilen Yol Tarifi</h3>
+                <span>{{ nereden }} → {{ nereye }}</span>
+            </div>
+        </div>
+
+        <div class="ai-cevap-body">
+            {{ sonuc | ai_metin }}
+        </div>
+    </div>
+
+    <p style="margin-top: 20px;">
+        <a href="{{ url_for('home') }}" class="btn btn-primary">← Ana Sayfaya Dön</a>
+    </p>
+
+</section>
+
+{% endblock %}

@@ -8,6 +8,7 @@ from flask_limiter.util import get_remote_address
 
 
 import logging
+import markupsafe
 import os
 import re
 import uuid
@@ -411,6 +412,18 @@ Not:
         app.logger.exception("AI yol tarifi alınırken hata")
         return "Yol tarifi şu anda alınamıyor. Lütfen daha sonra tekrar deneyin."
 # --------------------------------------------------
+# TEMPLATE FİLTRELERİ
+# --------------------------------------------------
+
+@app.template_filter("ai_metin")
+def ai_metin_filtresi(metin):
+    """AI cevabını HTML-escape eder, sonra basit biçimlendirme uygular (XSS'e kapalı)."""
+    guvenli = str(markupsafe.escape(metin or ""))
+    guvenli = guvenli.replace("**", "").replace("* ", "• ").replace("\n", "<br>")
+    return markupsafe.Markup(guvenli)
+
+
+# --------------------------------------------------
 # HATA YAKALAYICILAR
 # --------------------------------------------------
 
@@ -563,29 +576,39 @@ def ai_yol_tarifi():
 # --------------------------------------------------
 @app.route("/hatlar")
 def public_hatlar():
-    conn = get_db_connection()
-    cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    conn = None
+    cur = None
 
-    cur.execute("""
-        SELECT 
-            hat_id,
-            hat_kodu,
-            hat_adi,
-            aktif
-        FROM hatlar
-        WHERE aktif = true
-        ORDER BY 
-            CASE 
-                WHEN hat_kodu ~ '^[0-9]+$' THEN CAST(hat_kodu AS INTEGER)
-                ELSE 9999
-            END,
-            hat_kodu ASC
-    """)
+    try:
+        conn, cur = get_dict_cursor()
 
-    hatlar = cur.fetchall()
+        cur.execute("""
+            SELECT 
+                hat_id,
+                hat_kodu,
+                hat_adi,
+                aktif
+            FROM hatlar
+            WHERE aktif = true
+            ORDER BY 
+                CASE 
+                    WHEN hat_kodu ~ '^[0-9]+$' THEN CAST(hat_kodu AS INTEGER)
+                    ELSE 9999
+                END,
+                hat_kodu ASC
+        """)
 
-    cur.close()
-    conn.close()
+        hatlar = cur.fetchall()
+
+    except Exception:
+        app.logger.exception("Hatlar yüklenirken hata")
+        return GENEL_HATA_MESAJI, 500
+
+    finally:
+        if cur:
+            cur.close()
+        if conn:
+            conn.close()
 
     return render_template("pages/hatlar.html", hatlar=hatlar)
 
@@ -594,73 +617,81 @@ def public_hatlar():
 
 @app.route("/hat-detay/<int:hat_id>")
 def hat_detay(hat_id):
-    conn = get_db_connection()
-    cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    conn = None
+    cur = None
 
-    # 1) Hat bilgisi
-    cur.execute("""
-        SELECT 
-            hat_id,
-            hat_kodu,
-            hat_adi,
-            aktif
-        FROM hatlar
-        WHERE hat_id = %s
-    """, (hat_id,))
+    try:
+        conn, cur = get_dict_cursor()
 
-    hat = cur.fetchone()
+        # 1) Hat bilgisi
+        cur.execute("""
+            SELECT 
+                hat_id,
+                hat_kodu,
+                hat_adi,
+                aktif
+            FROM hatlar
+            WHERE hat_id = %s
+        """, (hat_id,))
 
-    if not hat:
-        cur.close()
-        conn.close()
-        flash("Hat bulunamadı.", "warning")
-        return redirect(url_for("hatlar"))
+        hat = cur.fetchone()
 
-    # 2) Hattın geçtiği duraklar
-    cur.execute("""
-        SELECT 
-            hd.durak_sirasi,
-            d.durak_id,
-            d.durak_adi,
-            d.latitude,
-            d.longitude
-        FROM hat_durak hd
-        JOIN duraklar d ON d.durak_id = hd.durak_id
-        WHERE hd.hat_id = %s
-        ORDER BY hd.durak_sirasi ASC
-    """, (hat_id,))
+        if not hat:
+            flash("Hat bulunamadı.", "warning")
+            return redirect(url_for("public_hatlar"))
 
-    duraklar = cur.fetchall()
+        # 2) Hattın geçtiği duraklar
+        cur.execute("""
+            SELECT 
+                hd.durak_sirasi,
+                d.durak_id,
+                d.durak_adi,
+                d.latitude,
+                d.longitude
+            FROM hat_durak hd
+            JOIN duraklar d ON d.durak_id = hd.durak_id
+            WHERE hd.hat_id = %s
+            ORDER BY hd.durak_sirasi ASC
+        """, (hat_id,))
 
-    # 3) Hattın sefer saatleri
-    cur.execute("""
-        SELECT 
-            gun_tipi,
-            yon,
-            saat
-        FROM seferler
-        WHERE hat_id = %s
-        ORDER BY 
-            CASE
-                WHEN gun_tipi = 'Hafta İçi' THEN 1
-                WHEN gun_tipi = 'Hafta Sonu' THEN 2
-                WHEN gun_tipi = 'Cumartesi' THEN 2
-                WHEN gun_tipi = 'Pazar' THEN 2
-                WHEN gun_tipi = 'Resmi Tatil' THEN 3
-                ELSE 4
-            END,
-            CASE
-                WHEN yon = 'Gidiş' THEN 1
-                WHEN yon = 'Dönüş' THEN 2
-                ELSE 3
-            END,
-            saat ASC
-    """, (hat_id,))
+        duraklar = cur.fetchall()
 
-    seferler = cur.fetchall()
+        # 3) Hattın sefer saatleri
+        cur.execute("""
+            SELECT 
+                gun_tipi,
+                yon,
+                saat
+            FROM seferler
+            WHERE hat_id = %s
+            ORDER BY 
+                CASE
+                    WHEN gun_tipi = 'Hafta İçi' THEN 1
+                    WHEN gun_tipi = 'Hafta Sonu' THEN 2
+                    WHEN gun_tipi = 'Cumartesi' THEN 2
+                    WHEN gun_tipi = 'Pazar' THEN 2
+                    WHEN gun_tipi = 'Resmi Tatil' THEN 3
+                    ELSE 4
+                END,
+                CASE
+                    WHEN yon = 'Gidiş' THEN 1
+                    WHEN yon = 'Dönüş' THEN 2
+                    ELSE 3
+                END,
+                saat ASC
+        """, (hat_id,))
 
-    cur.close()
-    conn.close()
+        seferler = cur.fetchall()
+
+    except Exception:
+        app.logger.exception("Hat detay yüklenirken hata")
+        return GENEL_HATA_MESAJI, 500
+
+    finally:
+        if cur:
+            cur.close()
+        if conn:
+            conn.close()
 
     # 4) Seferleri gün tipi ve yöne göre gruplandır
     sefer_gruplu = {
@@ -2555,25 +2586,39 @@ def bize_ulasin():
             flash("Lütfen zorunlu alanları doldurunuz.", "warning")
             return redirect(url_for("bize_ulasin"))
 
-        conn = get_db_connection()
-        cur = conn.cursor()
+        conn = None
+        cur = None
 
-        cur.execute("""
-            INSERT INTO sikayet_talepler
-            (ad_soyad, email, telefon, basvuru_turu, konu, mesaj)
-            VALUES (%s, %s, %s, %s, %s, %s)
-        """, (
-            ad_soyad,
-            email,
-            telefon,
-            basvuru_turu,
-            konu,
-            mesaj
-        ))
+        try:
+            conn = get_db_connection()
+            cur = conn.cursor()
 
-        conn.commit()
-        cur.close()
-        conn.close()
+            cur.execute("""
+                INSERT INTO sikayet_talepler
+                (ad_soyad, email, telefon, basvuru_turu, konu, mesaj)
+                VALUES (%s, %s, %s, %s, %s, %s)
+            """, (
+                ad_soyad,
+                email,
+                telefon,
+                basvuru_turu,
+                konu,
+                mesaj
+            ))
+
+            conn.commit()
+
+        except Exception:
+            if conn:
+                conn.rollback()
+            app.logger.exception("Bize ulaşın başvurusu kaydedilirken hata")
+            return GENEL_HATA_MESAJI, 500
+
+        finally:
+            if cur:
+                cur.close()
+            if conn:
+                conn.close()
 
         flash("Başvurunuz başarıyla alınmıştır. En kısa sürede değerlendirilecektir.", "success")
         return redirect(url_for("bize_ulasin"))

@@ -45,7 +45,7 @@
             </div>
 
             <div class="ai-cevap-body">
-                {{ ai_cevap | replace('**', '') | replace('* ', '• ') | replace('\n', '<br>') | safe }}
+                {{ ai_cevap | ai_metin }}
             </div>
         </div>
         {% endif %}
