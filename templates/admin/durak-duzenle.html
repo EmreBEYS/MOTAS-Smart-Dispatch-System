@@ -4,7 +4,7 @@
     <h2>Durak Düzenle</h2>
     <p>Seçili durağın bilgilerini güncelleyebilirsin.</p>
 
-    <form action="{{ url_for('admin_durak_duzenle', durak_id=durak.durak_id) }}" method="POST">
+    <form action="{{ url_for('admin_durak_duzenle', durak_id=durak.durak_id) }}" method="POST"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="form-grid">
             <div class="form-group full">
                 <label for="durak_adi">Durak Adı</label>

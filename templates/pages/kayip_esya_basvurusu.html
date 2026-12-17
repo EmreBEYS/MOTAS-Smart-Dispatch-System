@@ -14,7 +14,7 @@
         </div>
         {% endfor %} {% endif %} {% endwith %}
 
-        <form class="lost-form" method="POST">
+        <form class="lost-form" method="POST"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="form-group">
                 <label>Ad Soyad</label>
                 <input type="text" name="ad_soyad" required>

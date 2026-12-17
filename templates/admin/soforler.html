@@ -68,9 +68,7 @@
                         Düzenle
                     </a>
 
-                    <a href="{{ url_for('admin_sofor_sil', sofor_id=sofor.sofor_id) }}" class="admin-btn-danger" onclick="return confirm('Bu şoförü silmek istediğinize emin misiniz?')">
-                        Sil
-                    </a>
+                    <form method="POST" action="{{ url_for('admin_sofor_sil', sofor_id=sofor.sofor_id) }}" style="display:inline;margin:0" onsubmit="return confirm('Bu şoförü silmek istediğinize emin misiniz?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="admin-btn-danger">Sil</button></form>
                 </td>
             </tr>
             {% else %}

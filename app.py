@@ -1,10 +1,16 @@
 from flask import Flask, render_template, redirect, url_for, request, send_file, session, flash
 from urllib.parse import urlparse
 from functools import wraps
-from werkzeug.utils import secure_filename
+from werkzeug.security import generate_password_hash, check_password_hash
+from flask_wtf.csrf import CSRFProtect, CSRFError
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
 
 
+import logging
 import os
+import re
+import uuid
 import psycopg2
 import psycopg2.extras
 import pandas as pd
@@ -25,24 +31,93 @@ ENV_PATH = os.path.join(BASE_DIR, "ai.env")
 
 load_dotenv(ENV_PATH)
 
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s"
+)
+
 app = Flask(__name__)
 app.config.from_object(Config)
 app.secret_key = Config.SECRET_KEY
 
+# CSRF koruması: tüm POST formları csrf_token göndermek zorundadır
+csrf = CSRFProtect(app)
+
+# Rate limit (varsayılan limit yok; yalnızca işaretlenen rotalara uygulanır)
+limiter = Limiter(
+    key_func=get_remote_address,
+    app=app,
+    storage_uri=app.config["RATELIMIT_STORAGE_URI"],
+)
+
+MAX_YER_UZUNLUGU = 100
+GENEL_HATA_MESAJI = "Bir hata oluştu. Lütfen daha sonra tekrar deneyin."
+
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 
 if OPENAI_API_KEY:
-    print("OPENAI_API_KEY başarıyla okundu.")
+    app.logger.info("OPENAI_API_KEY okundu.")
+    client = OpenAI(api_key=OPENAI_API_KEY)
 else:
-    print("UYARI: OPENAI_API_KEY ai.env dosyasından okunamadı.")
-
-client = OpenAI(api_key=OPENAI_API_KEY)
+    app.logger.warning("OPENAI_API_KEY tanımlı değil; AI yol tarifi devre dışı.")
+    client = None
 
 EXPORT_DIR = os.path.join(BASE_DIR, "exports")
 os.makedirs(EXPORT_DIR, exist_ok=True)
 
 DUYURU_UPLOAD_FOLDER = os.path.join(BASE_DIR, "static", "image", "duyurular")
 os.makedirs(DUYURU_UPLOAD_FOLDER, exist_ok=True)
+
+
+# --------------------------------------------------
+# GÜVENLİ DOSYA YÜKLEME
+# --------------------------------------------------
+
+ALLOWED_IMAGE_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp"}
+ALLOWED_VIDEO_EXT = {".mp4", ".webm"}
+
+
+def _dosya_imzasi_gecerli(header, ext):
+    """Dosyanın ilk baytlarına bakarak içeriğin uzantıyla uyumunu doğrular."""
+    if ext == ".png":
+        return header.startswith(b"\x89PNG\r\n\x1a\n")
+    if ext in (".jpg", ".jpeg"):
+        return header.startswith(b"\xff\xd8\xff")
+    if ext == ".gif":
+        return header[:6] in (b"GIF87a", b"GIF89a")
+    if ext == ".webp":
+        return header[:4] == b"RIFF" and header[8:12] == b"WEBP"
+    if ext == ".mp4":
+        return header[4:8] == b"ftyp"
+    if ext == ".webm":
+        return header.startswith(b"\x1a\x45\xdf\xa3")
+    return False
+
+
+def guvenli_dosya_kaydet(dosya, tur):
+    """
+    Yüklenen görsel/videoyu doğrular ve rastgele adla kaydeder.
+    tur: "gorsel" | "video". Geçersizse ValueError fırlatır.
+    Geriye static klasörüne göre göreli yolu döndürür.
+    """
+    izinli = ALLOWED_IMAGE_EXT if tur == "gorsel" else ALLOWED_VIDEO_EXT
+    mime_oneki = "image/" if tur == "gorsel" else "video/"
+
+    ext = os.path.splitext(dosya.filename or "")[1].lower()
+    if ext not in izinli:
+        raise ValueError(f"Geçersiz dosya uzantısı. İzin verilenler: {', '.join(sorted(izinli))}")
+
+    if not (dosya.mimetype or "").startswith(mime_oneki):
+        raise ValueError("Dosya türü (MIME) geçersiz.")
+
+    header = dosya.stream.read(16)
+    dosya.stream.seek(0)
+    if not _dosya_imzasi_gecerli(header, ext):
+        raise ValueError("Dosya içeriği uzantısıyla uyuşmuyor.")
+
+    yeni_ad = f"{uuid.uuid4().hex}{ext}"
+    dosya.save(os.path.join(DUYURU_UPLOAD_FOLDER, yeni_ad))
+    return f"image/duyurular/{yeni_ad}"
 
 #-----------------------------------
 # AI CEVAP 
@@ -105,7 +180,7 @@ def db_ai_ulasim_verisi_getir():
         }
 
     except Exception as e:
-        print("AI için veritabanı bilgileri çekilemedi:", e)
+        app.logger.exception("AI için veritabanı bilgileri çekilemedi")
 
         return {
             "hatlar": "",
@@ -171,7 +246,7 @@ def duraktan_gecen_hatlari_getir(durak_adi):
         return cur.fetchall()
 
     except Exception as e:
-        print("Duraktan geçen hatlar alınamadı:", e)
+        app.logger.exception("Duraktan geçen hatlar alınamadı")
         return []
 
     finally:
@@ -225,7 +300,7 @@ def hat_saatlerini_getir(hat_id):
         return cur.fetchall()
 
     except Exception as e:
-        print("Hat saatleri alınamadı:", e)
+        app.logger.exception("Hat saatleri alınamadı")
         return []
 
     finally:
@@ -333,7 +408,28 @@ Not:
         return response.choices[0].message.content
 
     except Exception as e:
-        return f"AI yol tarifi alınırken hata oluştu: {str(e)}"
+        app.logger.exception("AI yol tarifi alınırken hata")
+        return "Yol tarifi şu anda alınamıyor. Lütfen daha sonra tekrar deneyin."
+# --------------------------------------------------
+# HATA YAKALAYICILAR
+# --------------------------------------------------
+
+@app.errorhandler(CSRFError)
+def csrf_hatasi(e):
+    app.logger.warning("CSRF doğrulaması başarısız: %s", e.description)
+    return "Oturum doğrulaması başarısız. Sayfayı yenileyip tekrar deneyin.", 400
+
+
+@app.errorhandler(429)
+def cok_fazla_istek(e):
+    return "Çok fazla istek gönderdiniz. Lütfen biraz bekleyip tekrar deneyin.", 429
+
+
+@app.errorhandler(413)
+def dosya_cok_buyuk(e):
+    return "Yüklenen dosya çok büyük.", 413
+
+
 # --------------------------------------------------
 # AUTH DECORATORS
 # --------------------------------------------------
@@ -368,6 +464,7 @@ def admin_required(f):
 # --------------------------------------------------
 
 @app.route("/", methods=["GET", "POST"])
+@limiter.limit("10 per minute", methods=["POST"])
 def home():
     ai_cevap = None
     nereden = ""
@@ -401,11 +498,11 @@ def home():
             duyurular = cursor.fetchall()
 
         except Exception as duyuru_hatasi:
-            print("Duyurular çekilirken hata:", duyuru_hatasi)
+            app.logger.error("Duyurular çekilirken hata: %s", duyuru_hatasi)
             duyurular = []
 
     except Exception as e:
-        print("Ana sayfa verileri çekilirken hata:", e)
+        app.logger.exception("Ana sayfa verileri çekilirken hata")
         hatlar = []
         duyurular = []
 
@@ -419,8 +516,8 @@ def home():
         form_type = request.form.get("form_type")
 
         if form_type == "nasil_giderim":
-            nereden = request.form.get("nereden", "").strip()
-            nereye = request.form.get("nereye", "").strip()
+            nereden = request.form.get("nereden", "").strip()[:MAX_YER_UZUNLUGU]
+            nereye = request.form.get("nereye", "").strip()[:MAX_YER_UZUNLUGU]
 
             if nereden and nereye:
                 ai_cevap = openai_ulasim_cevabi_al(nereden, nereye)
@@ -442,9 +539,10 @@ def home():
 # --------------------------------------------------
 
 @app.route("/ai-yol-tarifi", methods=["POST"])
+@limiter.limit("10 per minute")
 def ai_yol_tarifi():
-    nereden = request.form.get("nereden")
-    nereye = request.form.get("nereye")
+    nereden = (request.form.get("nereden") or "").strip()[:MAX_YER_UZUNLUGU]
+    nereye = (request.form.get("nereye") or "").strip()[:MAX_YER_UZUNLUGU]
 
     if not nereden or not nereye:
         flash("Lütfen nereden ve nereye bilgilerini doldurun.", "error")
@@ -652,7 +750,8 @@ def public_duraklar():
         )
 
     except Exception as e:
-        return f"Duraklar yüklenirken hata oluştu: {e}", 500
+        app.logger.exception("Duraklar yüklenirken hata oluştu")
+        return GENEL_HATA_MESAJI, 500
 
     finally:
         if cur:
@@ -723,7 +822,8 @@ def public_durak_detay(durak_id):
         )
 
     except Exception as e:
-        return f"Durak detay yüklenirken hata oluştu: {e}", 500
+        app.logger.exception("Durak detay yüklenirken hata oluştu")
+        return GENEL_HATA_MESAJI, 500
 
     finally:
         if cur:
@@ -735,10 +835,11 @@ def public_durak_detay(durak_id):
 # --------------------------------------------------
 
 @app.route('/login', methods=['GET', 'POST'])
+@limiter.limit("10 per minute", methods=["POST"])
 def login():
     if request.method == 'POST':
-        email = request.form.get('email')
-        password = request.form.get('password')
+        email = (request.form.get('email') or '').strip().lower()
+        password = request.form.get('password') or ''
 
         conn = None
         cur = None
@@ -748,14 +849,15 @@ def login():
             cur = conn.cursor()
 
             cur.execute("""
-                SELECT user_id, name, surname, email, password, role_id
+                SELECT user_id, name, surname, email, password_hash, role_id
                 FROM users
-                WHERE email = %s AND password = %s
-            """, (email, password))
+                WHERE LOWER(email) = %s
+            """, (email,))
 
             kullanici = cur.fetchone()
 
-            if kullanici:
+            if kullanici and check_password_hash(kullanici[4], password):
+                session.clear()
                 session['user_id'] = kullanici[0]
                 session['name'] = kullanici[1]
                 session['surname'] = kullanici[2]
@@ -767,10 +869,11 @@ def login():
 
                 return redirect(url_for('home'))
 
-            return "Email veya şifre yanlış."
+            return "Email veya şifre yanlış.", 401
 
         except Exception as e:
-            return f"Giriş sırasında hata oluştu: {e}", 500
+            app.logger.exception("Giriş sırasında hata oluştu")
+            return GENEL_HATA_MESAJI, 500
 
         finally:
             if cur:
@@ -781,13 +884,27 @@ def login():
     return render_template('pages/login.html')
 
 
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+MIN_SIFRE_UZUNLUGU = 8
+
+
 @app.route('/register', methods=['GET', 'POST'])
+@limiter.limit("5 per minute", methods=["POST"])
 def register():
     if request.method == 'POST':
-        name = request.form.get('name')
-        surname = request.form.get('surname')
-        email = request.form.get('email')
-        password = request.form.get('password')
+        name = (request.form.get('name') or '').strip()
+        surname = (request.form.get('surname') or '').strip()
+        email = (request.form.get('email') or '').strip().lower()
+        password = request.form.get('password') or ''
+
+        if not name or not surname:
+            return "Ad ve soyad zorunludur.", 400
+
+        if not EMAIL_RE.match(email) or len(email) > 254:
+            return "Geçerli bir email adresi girin.", 400
+
+        if len(password) < MIN_SIFRE_UZUNLUGU:
+            return f"Şifre en az {MIN_SIFRE_UZUNLUGU} karakter olmalıdır.", 400
 
         conn = None
         cur = None
@@ -796,16 +913,16 @@ def register():
             conn = get_db_connection()
             cur = conn.cursor()
 
-            cur.execute("SELECT user_id FROM users WHERE email = %s", (email,))
+            cur.execute("SELECT user_id FROM users WHERE LOWER(email) = %s", (email,))
             mevcut_kullanici = cur.fetchone()
 
             if mevcut_kullanici:
-                return "Bu email zaten kayıtlı."
+                return "Bu email zaten kayıtlı.", 409
 
             cur.execute("""
-                INSERT INTO users (name, surname, email, password, role_id)
+                INSERT INTO users (name, surname, email, password_hash, role_id)
                 VALUES (%s, %s, %s, %s, %s)
-            """, (name, surname, email, password, 2))
+            """, (name, surname, email, generate_password_hash(password), 2))
 
             conn.commit()
 
@@ -816,6 +933,7 @@ def register():
             """, (email,))
             yeni_kullanici = cur.fetchone()
 
+            session.clear()
             session['user_id'] = yeni_kullanici[0]
             session['name'] = yeni_kullanici[1]
             session['surname'] = yeni_kullanici[2]
@@ -828,7 +946,9 @@ def register():
             if conn:
                 conn.rollback()
 
-            return f"Kayıt sırasında hata oluştu: {e}", 500
+            app.logger.exception("Kayıt sırasında hata oluştu")
+
+            return GENEL_HATA_MESAJI, 500
 
         finally:
             if cur:
@@ -895,7 +1015,8 @@ def admin_hatlar():
         )
 
     except Exception as e:
-        return f"Hatlar yüklenirken hata oluştu: {e}", 500
+        app.logger.exception("Hatlar yüklenirken hata oluştu")
+        return GENEL_HATA_MESAJI, 500
 
     finally:
         if cur:
@@ -931,7 +1052,9 @@ def admin_hat_ekle():
             if conn:
                 conn.rollback()
 
-            return f"Hat eklenirken hata oluştu: {e}", 500
+            app.logger.exception("Hat eklenirken hata oluştu")
+
+            return GENEL_HATA_MESAJI, 500
 
         finally:
             if cur:
@@ -979,7 +1102,8 @@ def admin_hat_detay(hat_id):
         )
 
     except Exception as e:
-        return f"Hat detay yüklenirken hata oluştu: {e}", 500
+        app.logger.exception("Hat detay yüklenirken hata oluştu")
+        return GENEL_HATA_MESAJI, 500
 
     finally:
         if cur:
@@ -1041,7 +1165,9 @@ def admin_hat_duzenle(hat_id):
         if conn:
             conn.rollback()
 
-        return f"Hat düzenlenirken hata oluştu: {e}", 500
+        app.logger.exception("Hat düzenlenirken hata oluştu")
+
+        return GENEL_HATA_MESAJI, 500
 
     finally:
         if cur:
@@ -1050,7 +1176,7 @@ def admin_hat_duzenle(hat_id):
             conn.close()
 
 
-@app.route('/admin/hat-sil/<int:hat_id>')
+@app.route('/admin/hat-sil/<int:hat_id>', methods=['POST'])
 @admin_required
 def admin_hat_sil(hat_id):
     conn = None
@@ -1069,7 +1195,9 @@ def admin_hat_sil(hat_id):
         if conn:
             conn.rollback()
 
-        return f"Hat silinirken hata oluştu: {e}", 500
+        app.logger.exception("Hat silinirken hata oluştu")
+
+        return GENEL_HATA_MESAJI, 500
 
     finally:
         if cur:
@@ -1117,7 +1245,8 @@ def admin_duraklar():
         )
 
     except Exception as e:
-        return f"Duraklar yüklenirken hata oluştu: {e}", 500
+        app.logger.exception("Duraklar yüklenirken hata oluştu")
+        return GENEL_HATA_MESAJI, 500
 
     finally:
         if cur:
@@ -1148,7 +1277,8 @@ def admin_duraklar_excel():
         return send_file(dosya_yolu, as_attachment=True)
 
     except Exception as e:
-        return f"Durak Excel oluşturulurken hata oluştu: {e}", 500
+        app.logger.exception("Durak Excel oluşturulurken hata oluştu")
+        return GENEL_HATA_MESAJI, 500
 
     finally:
         if conn:
@@ -1183,7 +1313,9 @@ def admin_durak_ekle():
             if conn:
                 conn.rollback()
 
-            return f"Durak eklenirken hata oluştu: {e}", 500
+            app.logger.exception("Durak eklenirken hata oluştu")
+
+            return GENEL_HATA_MESAJI, 500
 
         finally:
             if cur:
@@ -1258,7 +1390,8 @@ def admin_durak_detay(durak_id):
         )
 
     except Exception as e:
-        return f"Durak detay yüklenirken hata oluştu: {e}", 500
+        app.logger.exception("Durak detay yüklenirken hata oluştu")
+        return GENEL_HATA_MESAJI, 500
 
     finally:
         if cur:
@@ -1323,7 +1456,9 @@ def admin_durak_duzenle(durak_id):
         if conn:
             conn.rollback()
 
-        return f"Durak düzenlenirken hata oluştu: {e}", 500
+        app.logger.exception("Durak düzenlenirken hata oluştu")
+
+        return GENEL_HATA_MESAJI, 500
 
     finally:
         if cur:
@@ -1332,7 +1467,7 @@ def admin_durak_duzenle(durak_id):
             conn.close()
 
 
-@app.route('/admin/durak-sil/<int:durak_id>')
+@app.route('/admin/durak-sil/<int:durak_id>', methods=['POST'])
 @admin_required
 def admin_durak_sil(durak_id):
     conn = None
@@ -1351,7 +1486,9 @@ def admin_durak_sil(durak_id):
         if conn:
             conn.rollback()
 
-        return f"Durak silinirken hata oluştu: {e}", 500
+        app.logger.exception("Durak silinirken hata oluştu")
+
+        return GENEL_HATA_MESAJI, 500
 
     finally:
         if cur:
@@ -1418,7 +1555,8 @@ def admin_araclar():
         )
 
     except Exception as e:
-        return f"Araçlar yüklenirken hata oluştu: {e}", 500
+        app.logger.exception("Araçlar yüklenirken hata oluştu")
+        return GENEL_HATA_MESAJI, 500
 
     finally:
         if cur:
@@ -1479,7 +1617,9 @@ def admin_arac_ekle():
             if conn:
                 conn.rollback()
 
-            return f"Araç eklenirken hata oluştu: {e}", 500
+            app.logger.exception("Araç eklenirken hata oluştu")
+
+            return GENEL_HATA_MESAJI, 500
 
         finally:
             if cur:
@@ -1548,7 +1688,8 @@ def admin_arac_detay(otobus_id):
         )
 
     except Exception as e:
-        return f"Araç detay yüklenirken hata oluştu: {e}", 500
+        app.logger.exception("Araç detay yüklenirken hata oluştu")
+        return GENEL_HATA_MESAJI, 500
 
     finally:
         if cur:
@@ -1662,7 +1803,9 @@ def admin_arac_duzenle(otobus_id):
         if conn:
             conn.rollback()
 
-        return f"Araç düzenlenirken hata oluştu: {e}", 500
+        app.logger.exception("Araç düzenlenirken hata oluştu")
+
+        return GENEL_HATA_MESAJI, 500
 
     finally:
         if cur:
@@ -1705,14 +1848,15 @@ def admin_araclar_excel():
         return send_file(dosya_yolu, as_attachment=True)
 
     except Exception as e:
-        return f"Araç Excel oluşturulurken hata oluştu: {e}", 500
+        app.logger.exception("Araç Excel oluşturulurken hata oluştu")
+        return GENEL_HATA_MESAJI, 500
 
     finally:
         if conn:
             conn.close()
 
 
-@app.route('/admin/arac-sil/<int:otobus_id>')
+@app.route('/admin/arac-sil/<int:otobus_id>', methods=['POST'])
 @admin_required
 def admin_arac_sil(otobus_id):
     conn = None
@@ -1735,7 +1879,9 @@ def admin_arac_sil(otobus_id):
         if conn:
             conn.rollback()
 
-        return f"Araç silinirken hata oluştu: {e}", 500
+        app.logger.exception("Araç silinirken hata oluştu")
+
+        return GENEL_HATA_MESAJI, 500
 
     finally:
         if cur:
@@ -1783,7 +1929,8 @@ def public_duyuru_detay(duyuru_id):
         )
 
     except Exception as e:
-        return f"Duyuru detay yüklenirken hata oluştu: {e}", 500
+        app.logger.exception("Duyuru detay yüklenirken hata oluştu")
+        return GENEL_HATA_MESAJI, 500
 
     finally:
         if cur:
@@ -1833,7 +1980,8 @@ def admin_duyurular():
         )
 
     except Exception as e:
-        return f"Duyurular yüklenirken hata oluştu: {e}", 500
+        app.logger.exception("Duyurular yüklenirken hata oluştu")
+        return GENEL_HATA_MESAJI, 500
 
     finally:
         if cur:
@@ -1856,17 +2004,14 @@ def admin_duyuru_ekle():
         gorsel = request.files.get('gorsel')
         video = request.files.get('video')
 
-        if gorsel and gorsel.filename != "":
-            gorsel_adi = secure_filename(gorsel.filename)
-            gorsel_kayit_yolu = os.path.join(DUYURU_UPLOAD_FOLDER, gorsel_adi)
-            gorsel.save(gorsel_kayit_yolu)
-            gorsel_yolu = f"image/duyurular/{gorsel_adi}"
+        try:
+            if gorsel and gorsel.filename != "":
+                gorsel_yolu = guvenli_dosya_kaydet(gorsel, "gorsel")
 
-        if video and video.filename != "":
-            video_adi = secure_filename(video.filename)
-            video_kayit_yolu = os.path.join(DUYURU_UPLOAD_FOLDER, video_adi)
-            video.save(video_kayit_yolu)
-            video_yolu = f"image/duyurular/{video_adi}"
+            if video and video.filename != "":
+                video_yolu = guvenli_dosya_kaydet(video, "video")
+        except ValueError as hata:
+            return f"Dosya yüklenemedi: {hata}", 400
 
         conn = None
         cur = None
@@ -1888,7 +2033,9 @@ def admin_duyuru_ekle():
             if conn:
                 conn.rollback()
 
-            return f"Duyuru eklenirken hata oluştu: {e}", 500
+            app.logger.exception("Duyuru eklenirken hata oluştu")
+
+            return GENEL_HATA_MESAJI, 500
 
         finally:
             if cur:
@@ -1902,7 +2049,7 @@ def admin_duyuru_ekle():
     )
 
 
-@app.route('/admin/duyuru-sil/<int:duyuru_id>')
+@app.route('/admin/duyuru-sil/<int:duyuru_id>', methods=['POST'])
 @admin_required
 def admin_duyuru_sil(duyuru_id):
     conn = None
@@ -1921,7 +2068,9 @@ def admin_duyuru_sil(duyuru_id):
         if conn:
             conn.rollback()
 
-        return f"Duyuru silinirken hata oluştu: {e}", 500
+        app.logger.exception("Duyuru silinirken hata oluştu")
+
+        return GENEL_HATA_MESAJI, 500
 
     finally:
         if cur:
@@ -1989,7 +2138,8 @@ def admin_soforler():
         )
 
     except Exception as e:
-        return f"Şoförler yüklenirken hata oluştu: {e}", 500
+        app.logger.exception("Şoförler yüklenirken hata oluştu")
+        return GENEL_HATA_MESAJI, 500
 
     finally:
         if cur:
@@ -2055,7 +2205,8 @@ def admin_sofor_ekle():
     except Exception as e:
         if conn:
             conn.rollback()
-        return f"Şoför eklenirken hata oluştu: {e}", 500
+        app.logger.exception("Şoför eklenirken hata oluştu")
+        return GENEL_HATA_MESAJI, 500
 
     finally:
         if cur:
@@ -2116,7 +2267,8 @@ def admin_sofor_detay(sofor_id):
         )
 
     except Exception as e:
-        return f"Şoför detay yüklenirken hata oluştu: {e}", 500
+        app.logger.exception("Şoför detay yüklenirken hata oluştu")
+        return GENEL_HATA_MESAJI, 500
 
     finally:
         if cur:
@@ -2215,7 +2367,8 @@ def admin_sofor_duzenle(sofor_id):
     except Exception as e:
         if conn:
             conn.rollback()
-        return f"Şoför düzenlenirken hata oluştu: {e}", 500
+        app.logger.exception("Şoför düzenlenirken hata oluştu")
+        return GENEL_HATA_MESAJI, 500
 
     finally:
         if cur:
@@ -2224,7 +2377,7 @@ def admin_sofor_duzenle(sofor_id):
             conn.close()
 
 
-@app.route('/admin/sofor-sil/<int:sofor_id>')
+@app.route('/admin/sofor-sil/<int:sofor_id>', methods=['POST'])
 @admin_required
 def admin_sofor_sil(sofor_id):
     conn = None
@@ -2246,7 +2399,8 @@ def admin_sofor_sil(sofor_id):
     except Exception as e:
         if conn:
             conn.rollback()
-        return f"Şoför silinirken hata oluştu: {e}", 500
+        app.logger.exception("Şoför silinirken hata oluştu")
+        return GENEL_HATA_MESAJI, 500
 
     finally:
         if cur:
@@ -2313,7 +2467,8 @@ def admin_kullanicilar():
         )
 
     except Exception as e:
-        return f"Kullanıcılar yüklenirken hata oluştu: {e}", 500
+        app.logger.exception("Kullanıcılar yüklenirken hata oluştu")
+        return GENEL_HATA_MESAJI, 500
 
     finally:
         if cur:
@@ -2322,32 +2477,6 @@ def admin_kullanicilar():
             conn.close()
 
 
-
-
-# --------------------------------------------------
-# TEST DB
-# --------------------------------------------------
-
-@app.route('/test-db')
-def test_db():
-    conn = None
-    cur = None
-
-    try:
-        conn = get_db_connection()
-        cur = conn.cursor()
-        cur.execute("SELECT 1")
-
-        return "Veritabanı bağlantısı başarılı!"
-
-    except Exception as e:
-        return f"Hata: {str(e)}"
-
-    finally:
-        if cur:
-            cur.close()
-        if conn:
-            conn.close()
 
 
 # --------------------------------------------------
@@ -2395,7 +2524,9 @@ def kayip_esya_basvurusu():
             if conn:
                 conn.rollback()
 
-            return f"Kayıp eşya başvurusu kaydedilirken hata oluştu: {e}", 500
+            app.logger.exception("Kayıp eşya başvurusu kaydedilirken hata oluştu")
+
+            return GENEL_HATA_MESAJI, 500
 
         finally:
             if cur:
@@ -2514,7 +2645,8 @@ def admin_sikayet_talepler():
         )
 
     except Exception as e:
-        return f"Şikayet / talep kayıtları yüklenirken hata oluştu: {e}", 500
+        app.logger.exception("Şikayet / talep kayıtları yüklenirken hata oluştu")
+        return GENEL_HATA_MESAJI, 500
 
     finally:
         if cur:
@@ -2579,7 +2711,9 @@ def admin_sikayet_talep_detay(basvuru_id):
         if conn:
             conn.rollback()
 
-        return f"Şikayet / talep detay yüklenirken hata oluştu: {e}", 500
+        app.logger.exception("Şikayet / talep detay yüklenirken hata oluştu")
+
+        return GENEL_HATA_MESAJI, 500
 
     finally:
         if cur:
@@ -2613,7 +2747,9 @@ def admin_sikayet_talep_sil(basvuru_id):
         if conn:
             conn.rollback()
 
-        return f"Başvuru silinirken hata oluştu: {e}", 500
+        app.logger.exception("Başvuru silinirken hata oluştu")
+
+        return GENEL_HATA_MESAJI, 500
 
     finally:
         if cur:
@@ -2680,7 +2816,8 @@ def admin_seferler():
         )
 
     except Exception as e:
-        return f"Sefer yönetimi yüklenirken hata oluştu: {e}", 500
+        app.logger.exception("Sefer yönetimi yüklenirken hata oluştu")
+        return GENEL_HATA_MESAJI, 500
 
     finally:
         if cur:
@@ -2836,7 +2973,9 @@ def admin_sefer_hat_detay(hat_id):
         if conn:
             conn.rollback()
 
-        return f"Sefer hat detay yüklenirken hata oluştu: {e}", 500
+        app.logger.exception("Sefer hat detay yüklenirken hata oluştu")
+
+        return GENEL_HATA_MESAJI, 500
 
     finally:
         if cur:
@@ -2887,7 +3026,9 @@ def admin_sefer_sil(sefer_id):
         if conn:
             conn.rollback()
 
-        return f"Sefer silinirken hata oluştu: {e}", 500
+        app.logger.exception("Sefer silinirken hata oluştu")
+
+        return GENEL_HATA_MESAJI, 500
 
     finally:
         if cur:
@@ -2899,4 +3040,4 @@ def admin_sefer_sil(sefer_id):
 # --------------------------------------------------
 
 if __name__ == '__main__':
-    app.run(host='127.0.0.1', port=5001, debug=True)
+    app.run(host='127.0.0.1', port=5001, debug=os.getenv('FLASK_DEBUG') == '1')

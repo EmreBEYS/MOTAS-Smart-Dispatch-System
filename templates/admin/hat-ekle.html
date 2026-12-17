@@ -2,7 +2,7 @@
 <div class="form-card">
     <h1>Yeni Hat Ekle</h1>
 
-    <form method="POST">
+    <form method="POST"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="form-group">
             <label>Hat Kodu</label>
             <input type="text" name="hat_kodu" required>
