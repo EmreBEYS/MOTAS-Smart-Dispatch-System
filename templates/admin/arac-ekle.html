@@ -4,7 +4,7 @@
     <h2>Otobüs Ekle</h2>
     <p>Sisteme yeni araç kaydı eklemek için aşağıdaki alanları doldur.</p>
 
-    <form action="{{ url_for('admin_arac_ekle') }}" method="POST">
+    <form action="{{ url_for('admin_arac_ekle') }}" method="POST"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="form-grid">
             <div class="form-group">
                 <label for="plaka">Plaka</label>

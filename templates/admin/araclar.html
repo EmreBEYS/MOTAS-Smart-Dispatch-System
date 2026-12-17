@@ -47,7 +47,7 @@
                     <td>
                         <a href="{{ url_for('admin_arac_detay', otobus_id=arac.otobus_id) }}" style="text-decoration:none; color:#111; font-weight:600;">Detay</a> |
                         <a href="{{ url_for('admin_arac_duzenle', otobus_id=arac.otobus_id) }}" style="text-decoration:none; color:#111; font-weight:600;">Düzenle</a> |
-                        <a href="{{ url_for('admin_arac_sil', otobus_id=arac.otobus_id) }}" onclick="return confirm('Bu aracı silmek istediğine emin misin?')" style="text-decoration:none; color:#c0392b; font-weight:600;">Sil</a>
+                        <form method="POST" action="{{ url_for('admin_arac_sil', otobus_id=arac.otobus_id) }}" style="display:inline;margin:0" onsubmit="return confirm('Bu aracı silmek istediğine emin misin?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" style="background:none;border:none;padding:0;cursor:pointer;font:inherit;text-decoration:none; color:#c0392b; font-weight:600;">Sil</button></form>
                     </td>
                 </tr>
                 {% endfor %} {% else %}

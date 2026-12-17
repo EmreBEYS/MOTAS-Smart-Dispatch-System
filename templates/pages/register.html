@@ -7,7 +7,7 @@
             <p>Yeni hesap oluşturarak sisteme kayıt olun.</p>
         </div>
 
-        <form class="auth-form" method="POST" action="{{ url_for('register') }}">
+        <form class="auth-form" method="POST" action="{{ url_for('register') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="form-group">
                 <label for="name">Ad</label>
                 <input type="text" id="name" name="name" placeholder="Adınızı girin" required>

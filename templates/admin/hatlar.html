@@ -28,7 +28,7 @@
                     <td>
                         <a href="{{ url_for('admin_hat_detay', hat_id=hat.hat_id) }}">Detay</a>
                         <a href="{{ url_for('admin_hat_duzenle', hat_id=hat.hat_id) }}">Düzenle</a>
-                        <a href="{{ url_for('admin_hat_sil', hat_id=hat.hat_id) }}" onclick="return confirm('Bu hattı silmek istediğine emin misin?')">Sil</a>
+                        <form method="POST" action="{{ url_for('admin_hat_sil', hat_id=hat.hat_id) }}" style="display:inline;margin:0" onsubmit="return confirm('Bu hattı silmek istediğine emin misin?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" style="background:none;border:none;padding:0;cursor:pointer;font:inherit;color:#c0392b;">Sil</button></form>
                     </td>
                 </tr>
                 {% endfor %}

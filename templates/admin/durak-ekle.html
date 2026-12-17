@@ -4,7 +4,7 @@
     <h2>Durak Ekle</h2>
     <p>Sisteme yeni durak kaydı eklemek için aşağıdaki formu doldur.</p>
 
-    <form action="{{ url_for('admin_durak_ekle') }}" method="POST">
+    <form action="{{ url_for('admin_durak_ekle') }}" method="POST"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="form-grid">
             <div class="form-group full">
                 <label for="durak_adi">Durak Adı</label>

@@ -10,14 +10,14 @@ Durum: ⬜ Başlamadı · 🟦 Sürüyor · ✅ Bitti
 
 | # | İş | Öncelik | Durum |
 |---|----|---------|-------|
-| 1.1 | Şifreleri hash'le (`werkzeug.security`), `password` → `password_hash`, mevcut kullanıcılar için migrasyon betiği | 🔴 | ⬜ |
-| 1.2 | `debug=True` kaldır, `SECRET_KEY` ortam değişkeninden zorunlu olsun (varsayılan yok) | 🔴 | ⬜ |
-| 1.3 | `.gitignore` geri ekle (`ai.env`, `.env`, `__pycache__`, `exports/`); geçmişte sır sızıntısı varsa anahtarları yenile | 🔴 | ⬜ |
-| 1.4 | Silme rotalarını GET → POST yap, Flask-WTF ile CSRF koruması | 🔴 | ⬜ |
-| 1.5 | `/test-db` kaldır, ham `{e}` hata mesajlarını gizle, loglama ekle | 🟠 | ⬜ |
-| 1.6 | Çerez ayarları: `HttpOnly`, `Secure`, `SameSite=Lax` | 🟠 | ⬜ |
-| 1.7 | Giriş/kayıt ve `/ai-yol-tarifi` için rate limit (Flask-Limiter) | 🟠 | ⬜ |
-| 1.8 | Dosya yüklemede uzantı/MIME/boyut kontrolü, rastgele dosya adı | 🟠 | ⬜ |
+| 1.1 | Şifreleri hash'le (`werkzeug.security`), `password` → `password_hash`, mevcut kullanıcılar için migrasyon betiği | 🔴 | ✅ |
+| 1.2 | `debug=True` kaldır, `SECRET_KEY` ortam değişkeninden zorunlu olsun (varsayılan yok) | 🔴 | ✅ |
+| 1.3 | `.gitignore` geri ekle (`ai.env`, `.env`, `__pycache__`, `exports/`); geçmişte sır sızıntısı varsa anahtarları yenile | 🔴 | ✅ |
+| 1.4 | Silme rotalarını GET → POST yap, Flask-WTF ile CSRF koruması | 🔴 | ✅ |
+| 1.5 | `/test-db` kaldır, ham `{e}` hata mesajlarını gizle, loglama ekle | 🟠 | ✅ |
+| 1.6 | Çerez ayarları: `HttpOnly`, `Secure`, `SameSite=Lax` | 🟠 | ✅ |
+| 1.7 | Giriş/kayıt ve `/ai-yol-tarifi` için rate limit (Flask-Limiter) | 🟠 | ✅ |
+| 1.8 | Dosya yüklemede uzantı/MIME/boyut kontrolü, rastgele dosya adı | 🟠 | ✅ |
 
 **Çıkış kriteri:** DB'de düz metin şifre yok, repoda sır yok, tüm yazma işlemleri CSRF korumalı.
 

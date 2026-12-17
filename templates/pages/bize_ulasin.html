@@ -63,7 +63,7 @@
                     Aşağıdaki formu doldurarak başvurunuzu sistemimize iletebilirsiniz.
                 </p>
 
-                <form method="POST" action="{{ url_for('bize_ulasin') }}" class="contact-form">
+                <form method="POST" action="{{ url_for('bize_ulasin') }}" class="contact-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
                     <div class="form-row">
                         <div class="form-group">

@@ -1,3 +1,10 @@
-Flask
-flask-sqlalchemy
-psycopg2-binary
+Flask>=3.1,<4
+flask-sqlalchemy>=3.1,<4
+psycopg2-binary>=2.9,<3
+python-dotenv>=1.0
+openai>=1.0
+pandas>=2.0
+openpyxl>=3.1
+Flask-WTF>=1.2,<2
+Flask-Limiter>=3.5
+pytest>=8

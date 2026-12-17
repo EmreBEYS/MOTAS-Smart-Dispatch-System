@@ -142,7 +142,7 @@
 <div class="page-card">
     <h2>Yeni Sefer Ekle</h2>
 
-    <form method="POST">
+    <form method="POST"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="form-grid">
 
             <div>
@@ -232,7 +232,7 @@
 
                         <td>
                             {% if i
-                            < gidisler|length %} <form method="POST" action="{{ url_for('admin_sefer_sil', sefer_id=gidisler[i].sefer_id) }}" class="small-delete-form" onsubmit="return confirm('Bu gidiş seferini silmek istediğinize emin misiniz?');">
+                            < gidisler|length %} <form method="POST" action="{{ url_for('admin_sefer_sil', sefer_id=gidisler[i].sefer_id) }}" class="small-delete-form" onsubmit="return confirm('Bu gidiş seferini silmek istediğinize emin misiniz?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <button type="submit" class="small-delete-btn">
                                                         Sil
                                                     </button>
@@ -252,7 +252,7 @@
 
                         <td>
                             {% if i
-                            < donusler|length %} <form method="POST" action="{{ url_for('admin_sefer_sil', sefer_id=donusler[i].sefer_id) }}" class="small-delete-form" onsubmit="return confirm('Bu dönüş seferini silmek istediğinize emin misiniz?');">
+                            < donusler|length %} <form method="POST" action="{{ url_for('admin_sefer_sil', sefer_id=donusler[i].sefer_id) }}" class="small-delete-form" onsubmit="return confirm('Bu dönüş seferini silmek istediğinize emin misiniz?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <button type="submit" class="small-delete-btn">
                                                         Sil
                                                     </button>

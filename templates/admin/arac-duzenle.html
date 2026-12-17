@@ -4,7 +4,7 @@
     <h2>Araç Düzenle</h2>
     <p>Seçili aracın bilgilerini güncelleyebilirsin.</p>
 
-    <form action="{{ url_for('admin_arac_duzenle', otobus_id=arac.otobus_id) }}" method="POST">
+    <form action="{{ url_for('admin_arac_duzenle', otobus_id=arac.otobus_id) }}" method="POST"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="form-grid">
             <div class="form-group">
                 <label for="plaka">Plaka</label>
