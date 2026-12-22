@@ -1,10 +1,30 @@
-{% extends 'admin/base_admin.html' %} {% block title %}Hat Detay{% endblock %} {% block page_title %}Hat Detay{% endblock %} {% block content %}
-<div class="detail-card">
-    <h1>Hat Detay</h1>
-
-    <p><strong>Hat ID:</strong> {{ hat.hat_id }}</p>
-    <p><strong>Hat Kodu:</strong> {{ hat.hat_kodu }}</p>
-    <p><strong>Hat Adı:</strong> {{ hat.hat_adi }}</p>
-    <p><strong>Durum:</strong> {% if hat.aktif %}Aktif{% else %}Pasif{% endif %}</p>
+{% extends 'admin/base_admin.html' %}
+{% block title %}{{ hat.hat_kodu }}{% endblock %}
+{% block page_title %}{{ hat.hat_kodu }} – {{ hat.hat_adi|guzergah_adi }}{% endblock %}
+{% block head %}{% include 'partials/harita_kaynaklari.html' %}{% endblock %}
+{% block islemler %}
+<a class="dugme ikincil" href="{{ url_for('public.hat_detay', hat_id=hat.hat_id) }}">Sitede gör</a>
+<a class="dugme ikincil" href="{{ url_for('admin.sefer_hat_detay', hat_id=hat.hat_id) }}">Seferler</a>
+<a class="dugme" href="{{ url_for('admin.hat_duzenle', hat_id=hat.hat_id) }}">Düzenle</a>
+{% endblock %}
+{% block content %}
+<div class="iki">
+    <section class="kart">
+        <h2>Bilgiler</h2>
+        <dl class="bilgiler">
+            <dt>Durum</dt><dd>{{ m.durum('Aktif' if hat.aktif else 'Pasif') }}</dd>
+            {% for y in yonler %}<dt>{{ y.baslik }}</dt><dd>{{ y.duraklar|length }} durak{{ '' if y.guzergah else ' (yaklaşık çizgi)' }}</dd>{% endfor %}
+            {% for gun, yon in seferler.items() %}<dt>{{ gun }}</dt><dd>{{ yon['Gidiş']|length }} gidiş, {{ yon['Dönüş']|length }} dönüş</dd>{% endfor %}
+        </dl>
+        <div style="margin-top: 20px;">{{ m.sil_formu(url_for('admin.hat_sil', hat_id=hat.hat_id), hat.hat_kodu ~ ' hattı, tüm sefer saatleri ve durak sırasıyla birlikte kalıcı olarak silinecek. Hattı yalnızca gizlemek için Düzenle’den pasife alabilirsin. Silinsin mi?', 'Hattı sil') }}</div>
+    </section>
+    <section class="kart">
+        <h2>Güzergâh</h2>
+        {% if harita_verisi|selectattr('duraklar')|list %}
+        <div id="hatHaritasi" class="harita-kutu"></div>
+        <script type="application/json" id="hatVerisi">{{ harita_verisi|tojson }}</script>
+        <script>hatHaritasi("hatHaritasi", veriOku("hatVerisi"));</script>
+        {% else %}<p class="soluk">Bu hattın durak veya konum bilgisi yok.</p>{% endif %}
+    </section>
 </div>
 {% endblock %}

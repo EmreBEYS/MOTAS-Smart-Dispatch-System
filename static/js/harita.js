@@ -31,7 +31,7 @@ function durakBalonu(id, ad, ekler = []) {
     return kutu;
 }
 
-function durakNoktasi(lat, lon, renk = "#138a52", yaricap = 5) {
+function durakNoktasi(lat, lon, renk = "#00406d", yaricap = 5) {
     return L.circleMarker([lat, lon], {
         radius: yaricap, color: "#ffffff", weight: 1.5, fillColor: renk, fillOpacity: 1
     });
@@ -40,7 +40,7 @@ function durakNoktasi(lat, lon, renk = "#138a52", yaricap = 5) {
 /* Hat detay: her yön ayrı katman, sağ üstten açılıp kapanır */
 function hatHaritasi(id, yonler) {
     const harita = haritaKur(id);
-    const renkler = ["#138a52", "#2563eb"];
+    const renkler = ["#00406d", "#c2410c"];
     const katmanlar = {};
     const tumNoktalar = [];
 

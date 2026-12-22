@@ -1,0 +1,38 @@
+# Kullanım: docker compose up --build   ->  http://localhost:8000
+# SECRET_KEY ve POSTGRES_PASSWORD, bu dosyanın yanındaki .env dosyasından okunur (commit edilmez).
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: motas
+      POSTGRES_USER: motas
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?.env dosyasında POSTGRES_PASSWORD tanımlayın}
+    volumes:
+      - db_verisi:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U motas -d motas"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SECRET_KEY: ${SECRET_KEY:?.env dosyasında SECRET_KEY tanımlayın}
+      DATABASE_URL: postgresql://motas:${POSTGRES_PASSWORD}@db:5432/motas
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      # HTTPS arkasında true yapın
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - yuklemeler:/uygulama/static/image/duyurular
+
+volumes:
+  db_verisi:
+  yuklemeler:

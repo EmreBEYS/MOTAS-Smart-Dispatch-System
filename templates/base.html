@@ -1,24 +1,115 @@
+{% import 'makro.html' as m with context %}
+{% set menu = [
+    ('public.nasil_giderim', 'Nasıl Giderim'), ('public.hatlar', 'Hatlar'), ('public.duraklar', 'Duraklar'),
+    ('public.harita', 'Harita'), ('public.duyurular', 'Duyurular'), ('public.bize_ulasin', 'İletişim')] %}
+{% set bolum = {'public.hat_detay': 'public.hatlar', 'public.durak_detay': 'public.duraklar', 'public.duyuru_detay': 'public.duyurular',
+    'public.ai_yol_tarifi': 'public.nasil_giderim'}.get(request.endpoint, request.endpoint) %}
 <!DOCTYPE html>
 <html lang="tr">
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}MOTAŞ{% endblock %}</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>{% block title %}Malatya Akıllı Ulaşım{% endblock %} | MOTAŞ Smart Dispatch</title>
+    <meta name="description" content="{% block aciklama %}Malatya otobüs hatları, durakları, hareket saatleri ve yol tarifi.{% endblock %}">
+    <meta name="theme-color" content="#002c4d">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/temel.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/site.css') }}">
+    <script src="{{ url_for('static', filename='js/site.js') }}" defer></script>
     {% block head %}{% endblock %}
 </head>
 
-<body>
+<body{% if ana_sayfa %} class="ana"{% endif %}>
+    <a class="atla" href="#icerik">İçeriğe geç</a>
 
-    {% if simple_header %} {% include 'partials/simple_header.html' %} {% else %} {% include 'partials/header.html' %} {% endif %}
+    {% if not ana_sayfa %}
+    <div class="serit">
+        <div class="kap">
+            <span>Öğrenci projesi – resmî MOTAŞ sitesi değildir</span>
+            <span class="telefon">MOTAŞ çağrı merkezi: <a href="tel:+904225022502">0422 502 25 02</a></span>
+        </div>
+    </div>
+    {% endif %}
 
-    <main>
+    <header class="ust">
+        <div class="kap">
+            {% if ana_sayfa %}
+            <div class="hava" data-hava hidden>
+                {% for s in ('gunes', 'bulut', 'yagmur', 'kar') %}<span data-simge="{{ s }}" hidden>{{ m.ikon(s) }}</span>{% endfor %}
+                <span>Malatya<br><strong data-derece></strong> <span data-aciklama></span></span>
+            </div>
+            {% endif %}
+            <a class="logo" href="{{ url_for('public.home') }}"><img src="{{ url_for('static', filename='image/logo-beyaz.png' if ana_sayfa else 'image/logo.png') }}" width="246" height="67" alt="MOTAŞ – ana sayfa"></a>
+            <nav class="menu" id="menu" aria-label="Ana menü">
+                <a class="mobil" href="{{ url_for('public.ara') }}">Hat veya durak ara</a>
+                {% for rota, ad in menu %}
+                <a href="{{ url_for(rota) }}" {% if bolum == rota %}aria-current="page"{% endif %}>{{ ad }}</a>
+                {% endfor %}
+                {% if ana_sayfa %}
+                {% if kullanici %}{% if kullanici.panel_yetkisi %}<a href="{{ url_for('admin.dashboard') }}">Yönetim paneli</a>{% endif %}<a href="{{ url_for('auth.logout') }}">Çıkış yap</a>
+                {% else %}<a href="{{ url_for('auth.login') }}">Giriş yap</a><a href="{{ url_for('auth.register') }}">Kayıt ol</a>{% endif %}
+                {% endif %}
+            </nav>
+            <div class="ust-sag">
+                {% if ana_sayfa %}
+                <a class="ust-simge" href="{{ url_for('public.ara') }}">{{ m.ikon('ara') }}<span class="gizli-metin">Hat veya durak ara</span></a>
+                {% else %}
+                <form class="ust-ara" action="{{ url_for('public.ara') }}" role="search">
+                    {{ m.ikon('ara') }}
+                    <input class="girdi" type="search" name="q" value="{{ request.args.get('q', '') if request.endpoint == 'public.ara' }}" placeholder="Hat veya durak" aria-label="Hat veya durak ara" maxlength="60" autocomplete="off" required data-oneri="git">
+                </form>
+                {% if kullanici %}
+                    {% if kullanici.panel_yetkisi %}<a class="dugme kucuk" href="{{ url_for('admin.dashboard') }}">Panel</a>{% endif %}
+                    <a class="dugme ikincil kucuk" href="{{ url_for('auth.logout') }}" title="{{ kullanici.name }} {{ kullanici.surname }} hesabından çık">Çıkış</a>
+                {% else %}
+                    <a class="dugme kucuk" href="{{ url_for('auth.login') }}">Giriş yap</a>
+                {% endif %}
+                {% endif %}
+                <button type="button" class="{{ 'ust-simge' if ana_sayfa else 'dugme ikincil' }} menu-dugme" aria-controls="menu" aria-expanded="false" data-menu><span class="{{ '' if ana_sayfa else 'gizli-metin' }}">Menü</span>{{ m.ikon('menu') }}</button>
+            </div>
+        </div>
+    </header>
+
+    <main id="icerik">
+        {% block ust %}{% endblock %}
         {% block content %}{% endblock %}
     </main>
 
-    {% include 'partials/footer.html' %}
+    <footer class="alt">
+        <div class="kap">
+            <div class="alt-izgara">
+                <div>
+                    <h2>Ulaşım</h2>
+                    <ul>
+                        {% for rota, ad in menu[:5] %}<li><a href="{{ url_for(rota) }}">{{ ad }}</a></li>{% endfor %}
+                    </ul>
+                </div>
+                <div>
+                    <h2>Başvuru</h2>
+                    <ul>
+                        <li><a href="{{ url_for('public.bize_ulasin', tur='Şikayet') }}">Şikâyet</a></li>
+                        <li><a href="{{ url_for('public.bize_ulasin', tur='Öneri') }}">Öneri</a></li>
+                        <li><a href="{{ url_for('public.kayip_esya_basvurusu') }}">Kayıp eşya</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h2>Malatya Kart (resmî site)</h2>
+                    <ul>
+                        <li><a href="https://motas.com.tr/malatya-kart/ucret" rel="noopener">Ücret tarifesi</a></li>
+                        <li><a href="https://motas.com.tr/malatya-kart/cesitler" rel="noopener">Kart çeşitleri</a></li>
+                        <li><a href="https://motas.com.tr/malatya-kart/satis-noktalari" rel="noopener">Satış ve dolum noktaları</a></li>
+                    </ul>
+                </div>
+            </div>
+            <p class="alt-not">Bu site, Yunus Emre Kul tarafından geliştirilen bir öğrenci/portfolyo projesidir; MOTAŞ veya Malatya Büyükşehir Belediyesi ile bağlantısı yoktur. Hat ve durak verileri <a href="https://motas.com.tr" rel="noopener">motas.com.tr</a> kaynaklıdır; yola çıkmadan önce resmî siteden doğrulayın. Hava durumu: <a href="https://open-meteo.com" rel="noopener">Open-Meteo</a>.</p>
+        </div>
+    </footer>
 
+    <nav class="alt-menu" aria-label="Hızlı menü">
+        {% for rota, ad, simge in [('public.home', 'Ana sayfa', 'ev'), ('public.nasil_giderim', 'Yol tarifi', 'rota'), ('public.hatlar', 'Hatlar', 'otobus'), ('public.harita', 'Harita', 'harita')] %}
+        <a href="{{ url_for(rota) }}" {% if bolum == rota %}aria-current="page"{% endif %}>{{ m.ikon(simge) }}{{ ad }}</a>
+        {% endfor %}
+    </nav>
 </body>
 
 </html>

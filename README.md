@@ -34,7 +34,8 @@ This project was developed to digitalize urban transportation management by prov
 - Trip Scheduling
 - Announcement Management
 - User Management
-- Complaint Management
+- Complaint and lost-item management
+- Roles and audit log
 
 ---
 
@@ -46,64 +47,97 @@ This project was developed to digitalize urban transportation management by prov
 - CSS3
 - JavaScript
 - PostgreSQL
-- SQLAlchemy
-- Bootstrap
+- SQLAlchemy, Flask-Migrate
+- Docker
+- Leaflet + OpenStreetMap
 - OpenAI API
 
 ---
 
 # ⚙️ Installation
 
+## Local
+
 ```bash
-# 1) Clone and create a virtual environment
 git clone https://github.com/EmreBEYS/MOTAS-Smart-Dispatch-System.git
 cd MOTAS-Smart-Dispatch-System
-python -m venv venv
-venv\Scripts\activate          # Linux/macOS: source venv/bin/activate
+python -m venv .venv
+source .venv/bin/activate            # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 
-# 2) Create the database and schema (PostgreSQL)
 createdb motas
-psql -d motas -f database/schema.sql
+cp .env.example ai.env               # then edit SECRET_KEY and DATABASE_URL
+python -c "import secrets; print(secrets.token_hex(32))"   # value for SECRET_KEY
 
-# 3) Configure environment variables
-cp .env.example ai.env          # then edit ai.env (SECRET_KEY, DATABASE_URL, OPENAI_API_KEY)
-python -c "import secrets; print(secrets.token_hex(32))"   # use as SECRET_KEY
-
-# 4) Run
-python app.py                   # http://127.0.0.1:5001
+flask --app app db upgrade           # creates or upgrades the schema
+flask --app app ornek-veri           # optional: small sample data set
+python app.py                        # http://127.0.0.1:5001
 ```
 
-- `SECRET_KEY` is **required**; the app refuses to start without it.
-- For local `http` development set `SESSION_COOKIE_SECURE=false` in `ai.env`.
-- To create an admin: register via `/register`, then run  
-  `UPDATE users SET role_id = 1 WHERE email = 'you@example.com';`
-- Upgrading an older database with plain-text passwords:  
-  `python database/migrate_password_hash.py` (then re-run with `--drop-plain`).
-- Upgrading an older database for maps (Phase 3): `psql -d motas -f database/migrate_faz3.sql`
-- Import stop coordinates and route shapes:  
-  `python database/motas_verisi_indir.py`, then `python database/konum_ice_aktar.py` (dry run) and again with `--uygula` to save.  
-  A CSV/XLSX with `durak_kodu, latitude, longitude` also works, from the command line or Admin → Konum Raporu.
-- Tests: `pip install -r requirements-dev.txt && pytest`
+- For local `http`, keep `SESSION_COOKIE_SECURE=false` in `ai.env`. In production leave it out;
+  the app then refuses to start with the sample `SECRET_KEY`.
+- First administrator: sign up at `/register`, then `flask --app app rol-ver you@example.com admin`.
+  Other roles can be changed from the admin panel.
+- `OPENAI_API_KEY` is optional; it only adds transfer suggestions when no direct route exists.
+
+## Docker
+
+Create a `.env` file next to `docker-compose.yml` with `SECRET_KEY` and `POSTGRES_PASSWORD`, then:
+
+```bash
+docker compose up --build            # http://localhost:8000
+```
+
+Migrations run on start. Uploaded files and the database are kept in named volumes.
+
+## Upgrading an older database
+
+Take a backup first (`pg_dump`). If passwords were stored as plain text, run
+`python database/migrate_password_hash.py`. Then `flask --app app db upgrade`; existing tables and rows are kept.
+
+## Stop coordinates and route shapes
+
+`python database/motas_verisi_indir.py`, then `python database/konum_ice_aktar.py` (dry run) and again with
+`--uygula` to save. A CSV/XLSX with `durak_kodu, latitude, longitude` also works, from the command line or
+Admin → Konum raporu.
+
+## Tests
+
+```bash
+pip install -r requirements-dev.txt
+pytest                                                          # in-memory SQLite
+TEST_DATABASE_URL=postgresql://localhost/motas_test pytest      # same tests on PostgreSQL
+```
 
 ---
 
 # 📁 Project Structure
 
 ```
-BusWebSite/
-│
-├── database/
-├── docs/
-│   └── screenshots/
-├── exports/
-├── static/
-├── templates/
-├── app.py
-├── config.py
-├── requirements.txt
-└── README.md
+app.py                  entry point (python app.py, flask, gunicorn app:app)
+config.py               settings from environment variables
+motas_app/
+  __init__.py           create_app() application factory
+  models.py             SQLAlchemy models
+  forms.py              WTForms validation
+  yetki.py              session and role checks
+  hatalar.py            central error pages
+  blueprints/           public, auth, api, admin/
+  services/             route_planner, ai_assistant, export, ulasim, konum, dosya, denetim
+migrations/             Flask-Migrate (Alembic) versions
+database/               data import and one-off maintenance scripts
+templates/  static/     user interface
+tests/
+Dockerfile  docker-compose.yml
 ```
+
+## Roles
+
+| Role | Access |
+|---|---|
+| Kullanıcı (user) | Public site |
+| Operatör (operator) | Lines, stops, trips, vehicles, drivers, announcements, requests |
+| Yönetici (admin) | Everything above, plus user roles and the audit log |
 
 ---
 
@@ -154,44 +188,6 @@ BusWebSite/
 ## Footer
 
 ![Footer](docs/screenshots/footee.PNG)
-
----
-
-# ⚙️ Installation
-
-Clone the repository
-
-```bash
-git clone git@github.com:EmreBEYS/MOTAS-Smart-Dispatch-System.git
-```
-
-Install dependencies
-
-```bash
-pip install -r requirements.txt
-```
-
-Create an environment file
-
-```
-ai.env
-```
-
-Example
-
-```env
-SECRET_KEY=your_secret_key
-
-DATABASE_URL=postgresql://username:password@localhost:5432/busweb
-
-OPENAI_API_KEY=your_openai_api_key
-```
-
-Run
-
-```bash
-python app.py
-```
 
 ---
 

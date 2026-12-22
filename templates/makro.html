@@ -1,0 +1,90 @@
+{# Ortak şablon parçaları #}
+{% set IKONLAR = {
+    'otobus': '<rect x="4" y="4" width="16" height="13" rx="2"/><path d="M4 11h16M8 17v2M16 17v2M8 14h.01M16 14h.01"/>',
+    'konum': '<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.800-7 11-7 11z"/><circle cx="12" cy="10" r="2.500"/>',
+    'harita': '<path d="M9 4 3 6.500v13.500l6-2.500 6 2.500 6-2.500V4l-6 2.500zM9 4v13.500M15 6.500V20"/>',
+    'rota': '<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7.500a3.500 3.500 0 0 0 0-7h-7a3.500 3.500 0 0 1 0-7H16"/>',
+    'ara': '<circle cx="11" cy="11" r="6.500"/><path d="m20 20-4.300-4.300"/>',
+    'menu': '<path d="M4 7h16M4 12h16M4 17h16"/>',
+    'saat': '<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3 2"/>',
+    'telefon': '<path d="M6.500 3.500h3l1.500 4-2 1.500a12 12 0 0 0 6 6l1.500-2 4 1.500v3a2 2 0 0 1-2.200 2A17 17 0 0 1 4.500 5.700a2 2 0 0 1 2-2.200z"/>',
+    'posta': '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/>',
+    'duyuru': '<path d="M4 10v4h3l8 4.500v-13L7 10zM18.500 9.500a4 4 0 0 1 0 5M7 14l1.500 5h2.500l-1.200-4"/>',
+    'kisi': '<circle cx="12" cy="8" r="3.500"/><path d="M5 20a7 7 0 0 1 14 0"/>',
+    'kisiler': '<circle cx="9" cy="8.500" r="3"/><path d="M3 19a6 6 0 0 1 12 0M16 6a3 3 0 0 1 0 5.500M18 14.500a6 6 0 0 1 3 4.500"/>',
+    'kutu': '<path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8"/>',
+    'mesaj': '<path d="M4 5h16v11H9l-5 4z"/>',
+    'ev': '<path d="M4 11l8-7 8 7v9h-5.500v-6h-5v6H4z"/>',
+    'cikis': '<path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/>',
+    'degistir': '<path d="M4 9h15l-4-4M20 15H5l4 4"/>',
+    'nisan': '<circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.500"/><path d="M12 2.500V6M12 18v3.500M2.500 12H6M18 12h3.500"/>',
+    'liste': '<path d="M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01"/>',
+    'arti': '<path d="M12 5v14M5 12h14"/>',
+    'indir': '<path d="M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 20h14"/>',
+    'gunes': '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.300 5.300l1.700 1.700M17 17l1.700 1.700M18.700 5.300 17 7M7 17l-1.700 1.700"/>',
+    'bulut': '<path d="M7 19a4.500 4.500 0 0 1-.500-9 6 6 0 0 1 11.500 1.500A3.800 3.800 0 0 1 17.500 19z"/>',
+    'yagmur': '<path d="M7 15a4 4 0 0 1-.500-8 6 6 0 0 1 11.500 1.300A3.400 3.400 0 0 1 17.500 15M8 18l-1 3M12.500 18l-1 3M17 18l-1 3"/>',
+    'kar': '<path d="M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9M9.500 4.500 12 7l2.500-2.500M9.500 19.500 12 17l2.500 2.500"/>',
+    'duraklat': '<path d="M9 6v12M15 6v12"/>',
+    'oynat': '<path d="M8 5.500v13l10-6.500z"/>',
+    'pano': '<rect x="4" y="4" width="7" height="7" rx="1.500"/><rect x="13" y="4" width="7" height="7" rx="1.500"/><rect x="4" y="13" width="7" height="7" rx="1.500"/><rect x="13" y="13" width="7" height="7" rx="1.500"/>'
+} %}
+{% macro ikon(ad) %}<svg class="ikon" viewBox="0 0 24 24" aria-hidden="true">{{ IKONLAR[ad]|safe }}</svg>{% endmacro %}
+
+{% macro sure(dk) %}{% if dk <= 0 %}şimdi{% elif dk < 60 %}{{ dk }} dk sonra{% else %}{{ dk // 60 }} sa {{ dk % 60 }} dk sonra{% endif %}{% endmacro %}
+
+{% macro hat_kodu(hat, mini=False) %}<a class="hat-kodu{{ ' mini' if mini }}" href="{{ url_for('public.hat_detay', hat_id=hat.hat_id) }}" title="{{ hat.hat_adi|guzergah_adi }}">{{ hat.hat_kodu }}</a>{% endmacro %}
+
+{% macro bildirimler() %}
+{% for tur, mesaj in get_flashed_messages(with_categories=true) %}
+<div class="bildirim {{ tur }}" role="status">{{ mesaj }}</div>
+{% endfor %}
+{% endmacro %}
+
+{% macro alan(f, genis=False) %}
+{% set hatali = f.errors|length > 0 %}
+{% if f.type == 'BooleanField' %}
+<div class="alan onay{{ ' genis' if genis }}">{{ f() }}{{ f.label }}</div>
+{% else %}
+<div class="alan{{ ' genis' if genis }}">
+    <label for="{{ f.id }}">{{ f.label.text }}{% if f.flags.required %} <span aria-hidden="true">*</span>{% endif %}</label>
+    {% if hatali %}{{ f(**{'aria-invalid': 'true', 'aria-describedby': f.id ~ '-hata'}) }}{% else %}{{ f() }}{% endif %}
+    {% if hatali %}<span class="hata" id="{{ f.id }}-hata">{{ f.errors[0] }}</span>{% endif %}
+</div>
+{% endif %}
+{% endmacro %}
+
+{% macro sil_formu(adres, soru, etiket='Sil') %}
+<form method="POST" action="{{ adres }}" data-onay="{{ soru }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="dugme tehlike kucuk">{{ etiket }}</button></form>
+{% endmacro %}
+
+{% macro sayfalama(rota, sayfa, sayfa_sayisi) %}
+{% if sayfa_sayisi > 1 %}
+<nav class="sayfalama" aria-label="Sayfalar">
+    {% if sayfa > 1 %}<a class="dugme ikincil kucuk" rel="prev" href="{{ url_for(rota, sayfa=sayfa - 1, **kwargs) }}">Önceki</a>{% endif %}
+    <span>{{ sayfa }} / {{ sayfa_sayisi }}</span>
+    {% if sayfa < sayfa_sayisi %}<a class="dugme ikincil kucuk" rel="next" href="{{ url_for(rota, sayfa=sayfa + 1, **kwargs) }}">Sonraki</a>{% endif %}
+</nav>
+{% endif %}
+{% endmacro %}
+
+{% macro durum(d) %}{% set tur = {'Aktif': 'iyi', 'Seferde': 'iyi', 'Çözüldü': 'iyi', 'Yayında': 'iyi', 'Beklemede': 'uyari', 'Bakımda': 'uyari', 'İzinli': 'uyari', 'İnceleniyor': '', 'Garajda': '', 'Reddedildi': 'kotu'} %}<span class="rozet {{ tur.get(d, 'notr') }}">{{ d or '-' }}</span>{% endmacro %}
+
+{# Yer yazma alanı: /api/ara önerileri site.js ile eklenir #}
+{% macro yer_alani(ad, etiket, deger, ornek) %}
+<div class="alan oneri-alan">
+    <label for="{{ ad }}">{{ etiket }}</label>
+    <input id="{{ ad }}" name="{{ ad }}" value="{{ deger }}" placeholder="{{ ornek }}" maxlength="100" autocomplete="off" required data-oneri="durak">
+</div>
+{% endmacro %}
+
+{% macro rota_formu(nereden, nereye) %}
+<form class="rota-formu" action="{{ url_for('public.nasil_giderim') }}">
+    <div class="planla-alanlar">
+        {{ yer_alani('nereden', 'Nereden', nereden, 'Örn: Maliye Durağı') }}
+        <button type="button" class="dugme ikincil degistir" data-degistir title="Kalkış ve varışı değiştir">{{ ikon('degistir') }}<span class="gizli-metin">Kalkış ve varışı değiştir</span></button>
+        {{ yer_alani('nereye', 'Nereye', nereye, 'Örn: Maşti') }}
+    </div>
+    <button class="dugme turuncu">{{ ikon('rota') }} Yol tarifi al</button>
+</form>
+{% endmacro %}

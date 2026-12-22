@@ -1,63 +1,30 @@
-{% extends 'admin/base_admin.html' %} {% block title %}Konum Raporu{% endblock %} {% block page_title %}Konum Raporu{% endblock %} {% block content %}
-
-{% for category, message in get_flashed_messages(with_categories=true) %}
-<div class="form-mesaj {{ category }}">{{ message }}</div>
-{% endfor %}
-
-<div class="page-card">
-    <h2>Konum Kapsamı</h2>
-    <p><strong>{{ ozet.konumlu }}</strong> / {{ ozet.toplam }} aktif durağın koordinatı var.</p>
-
-    <form action="{{ url_for('admin_konum_ice_aktar') }}" method="POST" enctype="multipart/form-data" class="toolbar">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{% extends 'admin/base_admin.html' %}
+{% block title %}Konum raporu{% endblock %}
+{% block page_title %}Konum raporu{% endblock %}
+{% block content %}
+<section class="kart">
+    <h2>{{ (toplam - konumsuz|length)|binlik }} / {{ toplam|binlik }} aktif durağın konumu var</h2>
+    <form class="dugmeler" action="{{ url_for('admin.konum_ice_aktar') }}" method="POST" enctype="multipart/form-data"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="file" name="dosya" accept=".csv,.xlsx" required aria-label="Konum dosyası">
-        <label><input type="checkbox" name="uzerine_yaz" value="true"> Dolu koordinatları da değiştir</label>
-        <button type="submit" class="btn btn-primary">Toplu Konum Yükle</button>
+        <span class="alan onay"><input type="checkbox" id="uzerine" name="uzerine_yaz" value="true"><label for="uzerine">Dolu koordinatları da değiştir</label></span>
+        <button class="dugme">Toplu konum yükle</button>
     </form>
-    <p>CSV/XLSX sütunları: durak_kodu, latitude (enlem), longitude (boylam). Malatya dışındaki veya hatalı satırlar atlanır.</p>
-</div>
-
-<div class="page-card" style="margin-top: 20px;">
-    <h2>Eksiği Olan Hatlar ({{ eksik_hatlar|length }})</h2>
-    <div class="table-wrapper">
-        <table>
-            <thead><tr><th>Hat</th><th>Durak</th><th>Sefer</th><th>Yön bilgisi</th><th>Güzergâh çizgisi</th></tr></thead>
-            <tbody>
-                {% for h in eksik_hatlar %}
-                <tr>
-                    <td><a href="{{ url_for('admin_hat_detay', hat_id=h.hat_id) }}">{{ h.hat_adi }}</a></td>
-                    <td>{{ h.durak_sayisi }}</td>
-                    <td>{{ h.sefer_sayisi }}</td>
-                    <td>{{ 'Var' if h.yon_var else 'Yok' }}</td>
-                    <td>{{ 'Var' if h.cizgi_var else 'Yok' }}</td>
-                </tr>
-                {% else %}
-                <tr><td colspan="5">Eksiği olan aktif hat yok.</td></tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
-</div>
-
-<div class="page-card" style="margin-top: 20px;">
-    <h2>Konumu Olmayan Aktif Duraklar ({{ konumsuz|length }})</h2>
-    <div class="table-wrapper">
-        <table>
-            <thead><tr><th>Kod</th><th>Durak</th><th>Hatlar</th><th>İşlem</th></tr></thead>
-            <tbody>
-                {% for d in konumsuz %}
-                <tr>
-                    <td>{{ d.durak_kodu }}</td>
-                    <td>{{ d.durak_adi }}</td>
-                    <td>{{ d.hatlar or '-' }}</td>
-                    <td><a href="{{ url_for('admin_durak_duzenle', durak_id=d.durak_id) }}">Haritadan konum seç</a></td>
-                </tr>
-                {% else %}
-                <tr><td colspan="4">Tüm aktif durakların konumu var.</td></tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
-</div>
-
+    <p class="kucuk soluk" style="margin-top: 10px;">CSV/XLSX sütunları: durak_kodu, latitude (enlem), longitude (boylam). Hatalı veya Malatya dışındaki satırlar atlanır.</p>
+</section>
+<section>
+    <h2 style="margin: 22px 0 12px;">Konumu olmayan duraklar ({{ konumsuz|length }})</h2>
+    <div class="tablo"><table>
+        <thead><tr><th>Kod</th><th>Durak</th><th>Hatlar</th><th></th></tr></thead>
+        <tbody>{% for d in konumsuz %}<tr><td>{{ d.durak_kodu }}</td><td>{{ d.durak_adi }}</td><td>{{ gecen.get(d.durak_id, [])|map(attribute='hat_kodu')|join(', ') or '-' }}</td><td><div class="islem"><a class="dugme ikincil kucuk" href="{{ url_for('admin.durak_duzenle', durak_id=d.durak_id) }}">Haritadan seç</a></div></td></tr>
+        {% else %}<tr><td colspan="4">Tüm aktif durakların konumu var.</td></tr>{% endfor %}</tbody>
+    </table></div>
+</section>
+<section>
+    <h2 style="margin: 22px 0 12px;">Eksiği olan hatlar ({{ eksik_hatlar|length }})</h2>
+    <div class="tablo"><table>
+        <thead><tr><th>Hat</th><th class="sayi">Durak</th><th class="sayi">Sefer</th><th>Yön bilgisi</th><th>Güzergâh çizgisi</th></tr></thead>
+        <tbody>{% for e in eksik_hatlar %}<tr><td><a href="{{ url_for('admin.hat_detay', hat_id=e.hat.hat_id) }}">{{ e.hat.hat_kodu }} – {{ e.hat.hat_adi|guzergah_adi }}</a></td><td class="sayi">{{ e.durak }}</td><td class="sayi">{{ e.sefer }}</td><td>{{ 'Var' if e.yon else 'Yok' }}</td><td>{{ 'Var' if e.cizgi else 'Eksik' }}</td></tr>
+        {% else %}<tr><td colspan="5">Eksiği olan aktif hat yok.</td></tr>{% endfor %}</tbody>
+    </table></div>
+</section>
 {% endblock %}

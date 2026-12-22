@@ -1,0 +1,16 @@
+{# baslik, aciklama (isteğe bağlı), kirinti: [(ad, adres), ...], hat (isteğe bağlı) #}
+<div class="sayfa-ust">
+    <div class="kap">
+        <nav aria-label="Konum">
+            <ol class="kirinti">
+                <li><a href="{{ url_for('public.home') }}">Ana sayfa</a></li>
+                {% for ad, adres in kirinti or [] %}<li><a href="{{ adres }}">{{ ad }}</a></li>{% endfor %}
+            </ol>
+        </nav>
+        <div class="sayfa-ust-satir">
+            {% if hat %}<span class="hat-kodu">{{ hat.hat_kodu }}</span>{% endif %}
+            <h1>{{ baslik }}</h1>
+        </div>
+        {% if aciklama %}<p>{{ aciklama }}</p>{% endif %}
+    </div>
+</div>

@@ -1,29 +1,16 @@
-{% extends 'base.html' %} {% block title %}Giriş Yap{% endblock %} {% block content %}
-<section class="auth-section">
-    <div class="auth-card">
-        <div class="auth-logo-area">
-            <img src="{{ url_for('static', filename='image/logo.png') }}" alt="MOTAŞ Logo" class="auth-logo">
-            <h1>Malatya Ulaşım AŞ</h1>
-            <p>Hesabınıza giriş yaparak online işlemlere erişin.</p>
-        </div>
-
-        <form class="auth-form" method="POST" action="{{ url_for('login') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <div class="form-group">
-                <label for="email">Email</label>
-                <input type="email" id="email" name="email" placeholder="Email adresinizi girin" required>
-            </div>
-
-            <div class="form-group">
-                <label for="password">Şifre</label>
-                <input type="password" id="password" name="password" placeholder="Şifrenizi girin" required>
-            </div>
-
-            <button type="submit" class="btn auth-btn">Giriş Yap</button>
-
-            <div class="auth-links">
-                <a href="{{ url_for('register') }}">Hesabın yok mu? Kayıt ol</a>
-            </div>
-        </form>
-    </div>
-</section>
+{% extends 'base.html' %}
+{% block title %}Giriş yap{% endblock %}
+{% block content %}
+<div class="kap"><section class="kart dar">
+    <h1>Giriş yap</h1>
+    <form method="POST" action="{{ url_for('auth.login') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="sonraki" value="{{ form.get('sonraki') or request.args.get('sonraki', '') }}">
+        {{ m.bildirimler() }}
+        {% if hata %}<div class="bildirim hata" role="alert" style="margin: 0;">{{ hata }}</div>{% endif %}
+        <div class="alan"><label for="email">E-posta</label><input type="email" id="email" name="email" value="{{ form.get('email', '') }}" autocomplete="username" required></div>
+        <div class="alan"><label for="password">Şifre</label><input type="password" id="password" name="password" autocomplete="current-password" required></div>
+        <button class="dugme">Giriş yap</button>
+    </form>
+    <p>Hesabın yok mu? <a href="{{ url_for('auth.register') }}">Kayıt ol</a></p>
+</section></div>
 {% endblock %}

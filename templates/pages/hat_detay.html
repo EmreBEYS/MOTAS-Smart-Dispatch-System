@@ -1,174 +1,79 @@
-{% extends 'base.html' %} {% block title %}{{ hat.hat_kodu }} Hat Detayı{% endblock %} {% block head %}{% include 'partials/harita_kaynaklari.html' %}{% endblock %} {% block content %}
+{% extends 'base.html' %}
+{% block title %}{{ hat.hat_kodu }} hareket saatleri ve durakları{% endblock %}
+{% block aciklama %}{{ hat.hat_kodu }} {{ hat.hat_adi|guzergah_adi }} hattının hareket saatleri, durakları ve güzergâhı.{% endblock %}
+{% block head %}{% include 'partials/harita_kaynaklari.html' %}{% endblock %}
+{% block ust %}{% with baslik = hat.hat_adi|guzergah_adi, kirinti = [('Hatlar', url_for('public.hatlar'))] %}{% include 'partials/sayfa_ust.html' %}{% endwith %}{% endblock %}
+{% block content %}
+<div class="kap bolum">
+    {% if not hat.aktif %}<div class="bildirim">Bu hat şu anda aktif değil.</div>{% endif %}
+    <div class="kalkis-kartlari">
+        {% for yon in sefer_yonleri %}
+        {% set liste = kalkislar.get((hat.hat_id, yon)) %}
+        <div class="kart kalkis-karti">
+            <span class="soluk">{{ yon }} – sıradaki kalkış</span>
+            {% if liste %}
+            <span class="buyuk">{{ liste[0][0].strftime('%H:%M') }}</span>
+            <span>{{ m.sure(liste[0][1]) }}{% if liste|length > 1 %}<span class="soluk"> · sonra {% for s, _ in liste[1:] %}{{ s.strftime('%H:%M') }}{{ ', ' if not loop.last }}{% endfor %}</span>{% endif %}</span>
+            {% else %}
+            <strong>Bugün kalan sefer yok</strong>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
 
-<section class="hat-detay-section">
-    <div class="hat-detay-container">
-
-        <div class="hat-detay-ust">
-            <div>
-                <div class="hat-detay-kod">{{ hat.hat_kodu }}</div>
-                <h1>{{ hat.hat_kodu }} - {{ hat.hat_adi }}</h1>
-                <p>
-                    Bu sayfada hattın hareket saatleri, geçtiği duraklar ve güzergah bilgileri görüntülenmektedir.
-                </p>
+    <div class="hat-duzen">
+        <section class="kart">
+            <div class="sekmeler" role="tablist" aria-label="Hat bilgileri">
+                <button role="tab" id="s-saat" aria-controls="p-saat" aria-selected="true">Hareket saatleri</button>
+                {% for yon in yonler %}<button role="tab" id="s-{{ yon.tip }}" aria-controls="p-{{ yon.tip }}" aria-selected="false" tabindex="-1">{{ yon.baslik }} durakları</button>{% endfor %}
             </div>
 
-            <div class="hat-aktiflik">
-                {% if hat.aktif %} Aktif Hat {% else %} Pasif Hat {% endif %}
-            </div>
-        </div>
-
-        <div class="hat-tabs">
-            <button class="hat-tab-btn active" onclick="openHatTab(event, 'saatler')">
-                Hareket Saatleri
-            </button>
-            <button class="hat-tab-btn" onclick="openHatTab(event, 'duraklar')">
-                Geçtiği Duraklar
-            </button>
-            <button class="hat-tab-btn" onclick="openHatTab(event, 'guzergah')">
-                Hat Güzergahı
-            </button>
-            <button class="hat-tab-btn" onclick="openHatTab(event, 'hakkinda')">
-                Hat Hakkında
-            </button>
-        </div>
-
-        <div id="saatler" class="hat-tab-panel active">
-            <h2>Hareket Saatleri</h2>
-            <p class="hat-aciklama">
-                Sefer saatleri hafta içi, hafta sonu ve resmi tatil günlerine göre listelenmektedir. Resmi tatillerde hafta sonu sefer saatleri uygulanmaktadır.
-            </p>
-
-            {% for gun, yonler in sefer_gruplu.items() %}
-            <div class="sefer-gun-karti">
-                <div class="sefer-gun-baslik">
-                    {{ gun }}
+            <div role="tabpanel" id="p-saat" aria-labelledby="s-saat">
+                <div class="cipler" role="group" aria-label="Gün tipi" data-gunler>
+                    {% for gun in gun_tipleri %}<button type="button" class="cip" data-gun="g{{ loop.index }}" aria-pressed="{{ 'true' if gun == bugun else 'false' }}">{{ gun }}{{ ' (bugün)' if gun == bugun }}</button>{% endfor %}
                 </div>
-
-                <div class="sefer-iki-kolon">
-                    <div class="sefer-kolon">
-                        <div class="sefer-kolon-baslik">Gidiş</div>
-
-                        <div class="saatler-grid">
-                            {% for saat in yonler["Gidiş"] %}
-                            <span>{{ saat }}</span> {% else %}
-                            <p>Sefer bulunamadı.</p>
-                            {% endfor %}
-                        </div>
-                    </div>
-
-                    <div class="sefer-kolon">
-                        <div class="sefer-kolon-baslik">Dönüş</div>
-
-                        <div class="saatler-grid">
-                            {% for saat in yonler["Dönüş"] %}
-                            <span>{{ saat }}</span> {% else %}
-                            <p>Sefer bulunamadı.</p>
-                            {% endfor %}
-                        </div>
-                    </div>
+                {% for gun in gun_tipleri %}
+                <div id="g{{ loop.index }}" {% if gun != bugun %}hidden{% endif %} style="margin-top: 16px;">
+                    {% if gun == 'Resmi Tatil' and tatil_kopya %}<p class="kucuk soluk" style="margin-bottom: 10px;">Ayrı bir tatil tarifesi yok; hafta sonu saatleri gösteriliyor.</p>{% endif %}
+                    {% for yon in sefer_yonleri %}
+                    {% set ilk = kalkislar.get((hat.hat_id, yon)) %}
+                    <h3>{{ yon }} <span class="soluk kucuk">{{ seferler[gun][yon]|length }} sefer</span></h3>
+                    {% if seferler[gun][yon] %}
+                    <ul class="saatler">
+                        {% for s in seferler[gun][yon] %}
+                        {% set simdiki = gun == bugun and ilk and s.saat == ilk[0][0] %}
+                        <li {% if simdiki %}class="siradaki" aria-label="{{ s.saat.strftime('%H:%M') }}, sıradaki"{% elif gun == bugun and s.saat < simdi %}class="gecti"{% endif %}>{{ s.saat.strftime('%H:%M') }}</li>
+                        {% endfor %}
+                    </ul>
+                    {% else %}<p class="soluk" style="margin: 8px 0 20px;">Bu gün tipinde sefer yok.</p>{% endif %}
+                    {% else %}<p class="soluk">Bu hat için sefer saati girilmemiş.</p>{% endfor %}
                 </div>
+                {% endfor %}
+                <p class="kucuk soluk">Saatler ilk duraktan kalkıştır. Resmî tatilleri site otomatik algılamaz.</p>
             </div>
-            {% endfor %}
-        </div>
-
-        <div id="duraklar" class="hat-tab-panel">
-            <h2>Geçtiği Duraklar</h2>
-            <p class="hat-aciklama">
-                Hattın geçtiği duraklar durak sırasına göre listelenmektedir.
-            </p>
 
             {% for yon in yonler %}
-            <h3 class="yon-baslik">{{ yon.baslik }}{% if yon.yon_basligi %}: {{ yon.yon_basligi }}{% endif %} ({{ yon.duraklar|length }} durak)</h3>
-            <div class="durak-zaman-cizgisi">
-                {% for durak in yon.duraklar %}
-                <div class="hat-durak-item">
-                    <div class="hat-durak-sira">
-                        {{ durak.durak_sirasi }}
-                    </div>
-
-                    <div class="hat-durak-bilgi">
-                        <h3><a href="{{ url_for('public_durak_detay', durak_id=durak.durak_id) }}">{{ durak.durak_adi }}</a></h3>
-                        {% if durak.latitude is none or durak.longitude is none %}
-                        <p>Konum bilgisi bulunamadı.</p>
-                        {% endif %}
-                    </div>
-                </div>
-                {% endfor %}
+            <div role="tabpanel" id="p-{{ yon.tip }}" aria-labelledby="s-{{ yon.tip }}" hidden>
+                <p class="soluk" style="margin-bottom: 10px;">{{ yon.duraklar|length }} durak</p>
+                <ol class="durak-cizgi">
+                    {% for sira, durak in yon.duraklar %}
+                    <li><a href="{{ url_for('public.durak_detay', durak_id=durak.durak_id) }}">{{ durak.durak_adi|tr_baslik }}</a><span class="soluk kucuk">{{ sira }}</span></li>
+                    {% endfor %}
+                </ol>
             </div>
-            {% else %}
-            <p>Bu hatta ait durak bilgisi bulunamadı.</p>
             {% endfor %}
-        </div>
+        </section>
 
-        <div id="guzergah" class="hat-tab-panel">
-            <h2>Hat Güzergahı</h2>
-
-            <div class="guzergah-box">
-                <h3>{{ hat.hat_kodu }} Güzergah Bilgisi</h3>
-                <p>{{ hat.hat_adi }}</p>
-
-                {% for yon in yonler %}
-                <div class="guzergah-ozet">
-                    <strong>{{ yon.baslik }}:</strong> {{ yon.duraklar[0].durak_adi }} → {{ yon.duraklar[-1].durak_adi }}
-                </div>
-                {% endfor %}
-
-                {% if harita_verisi|selectattr('duraklar')|list %}
-                <div id="hatHaritasi" class="harita-kutu"></div>
-                {% if harita_verisi|selectattr('yaklasik')|list %}
-                <p class="harita-not">Kesikli çizgi yaklaşıktır: bu hattın resmi güzergâh çizgisi bulunmadığı için duraklar düz çizgiyle birleştirildi.</p>
-                {% endif %}
-                {% else %}
-                <p class="harita-not">Bu hattın duraklarında konum bilgisi bulunmuyor.</p>
-                {% endif %}
-            </div>
-        </div>
-
-        <div id="hakkinda" class="hat-tab-panel">
-            <h2>Hat Hakkında</h2>
-
-            <div class="hakkinda-box">
-                <p>
-                    {{ hat.hat_kodu }} numaralı {{ hat.hat_adi }} hattı, MOTAŞ ulaşım sistemi içerisinde yer alan hatlardan biridir.
-                </p>
-
-                <p>
-                    Bu hatta ait sefer saatleri, durak bilgileri ve güzergah verileri PostgreSQL veritabanından dinamik olarak çekilmektedir.
-                </p>
-
-                <p>
-                    Sistemde kullanılan hat, durak ve sefer verileri MOTAŞ kaynaklarından web scraping yöntemiyle alınarak veritabanına aktarılmıştır.
-                </p>
-            </div>
-        </div>
-
+        <section class="yapisik">
+            {% if harita_verisi|selectattr('duraklar')|list %}
+            <div id="hatHaritasi" class="harita-kutu" style="height: 560px; max-height: 75vh;"></div>
+            {% if harita_verisi|selectattr('yaklasik')|list %}<p class="kucuk soluk" style="margin-top: 8px;">Kesikli çizgi yaklaşıktır: resmî güzergâh çizgisi olmadığı için duraklar düz çizgiyle birleştirildi.</p>{% endif %}
+            <script type="application/json" id="hatVerisi">{{ harita_verisi|tojson }}</script>
+            <script>hatHaritasi("hatHaritasi", veriOku("hatVerisi"));</script>
+            {% else %}
+            <div class="bos">Bu hattın duraklarında konum bilgisi yok.</div>
+            {% endif %}
+        </section>
     </div>
-</section>
-
-<script type="application/json" id="hatVerisi">{{ harita_verisi|tojson }}</script>
-<script>
-    let hatHaritasiSigdir = null;
-
-    function openHatTab(event, tabId) {
-        const panels = document.querySelectorAll(".hat-tab-panel");
-        const buttons = document.querySelectorAll(".hat-tab-btn");
-
-        panels.forEach(panel => {
-            panel.classList.remove("active");
-        });
-
-        buttons.forEach(button => {
-            button.classList.remove("active");
-        });
-
-        document.getElementById(tabId).classList.add("active");
-        event.currentTarget.classList.add("active");
-
-        // Harita gizli sekmede boyutlanamadığı için sekme ilk açıldığında kurulur
-        if (tabId === "guzergah" && !hatHaritasiSigdir && document.getElementById("hatHaritasi")) {
-            hatHaritasiSigdir = hatHaritasi("hatHaritasi", veriOku("hatVerisi"));
-        }
-    }
-</script>
-
+</div>
 {% endblock %}

@@ -1,0 +1,12 @@
+{% extends 'admin/base_admin.html' %}
+{% block title %}Kayıp eşya{% endblock %}
+{% block page_title %}Kayıp eşya{% endblock %}
+{% block content %}
+<form class="suzgec"><div class="alan"><label for="durum">Durum</label><select id="durum" name="durum"><option value="">Tümü</option>{% for d in durumlar %}<option {{ 'selected' if d == durum }}>{{ d }}</option>{% endfor %}</select></div><button class="dugme ikincil">Süz</button><span class="soluk">{{ sayfa.total }} başvuru</span></form>
+<div class="tablo"><table>
+    <thead><tr><th>No</th><th>Eşya</th><th>Hat / araç</th><th>Kayıp tarihi</th><th>Başvuran</th><th>Durum</th></tr></thead>
+    <tbody>{% for b in sayfa.items %}<tr><td>K-{{ b.basvuru_id }}</td><td><a href="{{ url_for('admin.kayip_esya_detay', basvuru_id=b.basvuru_id) }}">{{ b.esya_turu }}</a></td><td>{{ b.hat_bilgisi or '-' }}</td><td>{{ b.kayip_tarihi|tarih }}</td><td>{{ b.ad_soyad }}</td><td>{{ m.durum(b.durum) }}</td></tr>
+    {% else %}<tr><td colspan="6">Eşleşen başvuru yok.</td></tr>{% endfor %}</tbody>
+</table></div>
+{{ m.sayfalama('admin.kayip_esya', sayfa.page, sayfa.pages, durum=durum) }}
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% block title %}Arama: {{ q }}{% endblock %}
+{% block ust %}{% with baslik = 'Arama sonuçları', aciklama = ('“' ~ q ~ '” için ' ~ hatlar|length ~ ' hat, ' ~ durak_toplam ~ ' durak') if q else 'Bir hat kodu, yer veya durak adı yaz.' %}{% include 'partials/sayfa_ust.html' %}{% endwith %}{% endblock %}
+{% block content %}
+<div class="kap bolum">
+    <div class="suz"><form action="{{ url_for('public.ara') }}"><input class="girdi" type="search" name="q" value="{{ q }}" maxlength="60" aria-label="Hat veya durak ara" placeholder="Örn: 11A, Maşti, Hastane" required><button class="dugme">Ara</button></form></div>
+    {% if hatlar %}
+    <div class="bolum-baslik"><h2>Hatlar</h2></div>
+    <div class="liste ikili" style="margin-bottom: 30px;">
+        {% for hat in hatlar %}
+        <a class="satir-bag" href="{{ url_for('public.hat_detay', hat_id=hat.hat_id) }}"><span class="hat-kodu">{{ hat.hat_kodu }}</span><strong>{{ hat.hat_adi|guzergah_adi }}</strong></a>
+        {% endfor %}
+    </div>
+    {% endif %}
+    {% if duraklar %}
+    <div class="bolum-baslik"><h2>Duraklar</h2>{% if durak_toplam > duraklar|length %}<a href="{{ url_for('public.duraklar', q=q) }}">{{ durak_toplam }} durağın tümü</a>{% endif %}</div>
+    <div class="liste">{% for durak in duraklar %}{% include 'partials/durak_satiri.html' %}{% endfor %}</div>
+    {% endif %}
+    {% if q and not hatlar and not duraklar %}
+    <div class="bos"><h2>Sonuç bulunamadı</h2><p>Daha kısa bir kelime dene ya da <a href="{{ url_for('public.harita') }}">haritadan</a> bak.</p></div>
+    {% endif %}
+</div>
+{% endblock %}
