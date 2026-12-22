@@ -1,0 +1,97 @@
+{% extends 'base.html' %} {% block title %}Durak Haritası{% endblock %}
+{% block head %}{% include 'partials/harita_kaynaklari.html' %}{% endblock %}
+{% block content %}
+
+<section class="harita-section">
+    <div class="harita-ust">
+        <div>
+            <h1>Durak Haritası</h1>
+            <p id="haritaDurum" role="status">Duraklar yükleniyor…</p>
+        </div>
+        <button type="button" id="yakinBtn" class="btn harita-btn">📍 Yakınımdaki Duraklar</button>
+    </div>
+
+    <div class="harita-govde">
+        <div id="durakHaritasi" class="harita-kutu buyuk"></div>
+        <ol id="yakinListe" class="yakin-liste" hidden></ol>
+    </div>
+</section>
+
+<script>
+    const harita = haritaKur("durakHaritasi");
+    const durum = document.getElementById("haritaDurum");
+    const yakinBtn = document.getElementById("yakinBtn");
+    const yakinListe = document.getElementById("yakinListe");
+    const yakinKatman = L.layerGroup().addTo(harita);
+
+    fetch("{{ url_for('harita_duraklari') }}")
+        .then(r => r.ok ? r.json() : Promise.reject())
+        .then(duraklar => {
+            duraklar.forEach(([id, ad, lat, lon]) =>
+                durakNoktasi(lat, lon).bindPopup(() => durakBalonu(id, ad)).addTo(harita));
+            durum.textContent = duraklar.length + " durak gösteriliyor. Ayrıntı için bir noktaya tıklayın.";
+        })
+        .catch(() => { durum.textContent = "Duraklar yüklenemedi. Lütfen sayfayı yenileyin."; });
+
+    function mesafeYaz(m) {
+        return m < 1000 ? m + " m" : (m / 1000).toFixed(1).replace(".", ",") + " km";
+    }
+
+    async function yakinlariGetir(lat, lon) {
+        const yanit = await fetch("{{ url_for('yakin_duraklar') }}", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": {{ csrf_token()|tojson }} },
+            body: JSON.stringify({ lat, lon })
+        });
+        const veri = await yanit.json().catch(() => ({}));
+        if (!yanit.ok) throw new Error(veri.hata || "Yakın duraklar alınamadı. Biraz sonra tekrar deneyin.");
+
+        yakinKatman.clearLayers();
+        yakinListe.replaceChildren();
+        L.marker([lat, lon]).bindPopup("Konumunuz").addTo(yakinKatman);
+        veri.forEach(d => {
+            const hatlar = d.hatlar.length ? "Hatlar: " + d.hatlar.join(", ") : "Geçen hat kaydı yok";
+            const nokta = durakNoktasi(d.lat, d.lon, "#dc2626", 8)
+                .bindPopup(() => durakBalonu(d.id, d.ad, [mesafeYaz(d.mesafe), hatlar])).addTo(yakinKatman);
+            const satir = document.createElement("li");
+            const dugme = document.createElement("button");
+            dugme.type = "button";
+            const ad = document.createElement("strong");
+            ad.textContent = d.ad;
+            const bilgi = document.createElement("span");
+            bilgi.textContent = mesafeYaz(d.mesafe) + " · " + hatlar;
+            dugme.append(ad, bilgi);
+            dugme.addEventListener("click", () => {
+                harita.setView([d.lat, d.lon], 17);
+                nokta.openPopup();
+            });
+            satir.append(dugme);
+            yakinListe.append(satir);
+        });
+        yakinListe.hidden = false;
+        harita.invalidateSize();
+        harita.fitBounds([[lat, lon], ...veri.map(d => [d.lat, d.lon])], { padding: [30, 30], maxZoom: 17 });
+        durum.textContent = "Size en yakın " + veri.length + " durak listelendi (kuş uçuşu mesafe).";
+    }
+
+    yakinBtn.addEventListener("click", () => {
+        if (!navigator.geolocation) {
+            durum.textContent = "Tarayıcınız konum paylaşımını desteklemiyor.";
+            return;
+        }
+        yakinBtn.disabled = true;
+        durum.textContent = "Konumunuz alınıyor…";
+        navigator.geolocation.getCurrentPosition(
+            k => yakinlariGetir(k.coords.latitude, k.coords.longitude)
+                .catch(e => { durum.textContent = e.message; })
+                .finally(() => { yakinBtn.disabled = false; }),
+            () => {
+                durum.textContent = "Konum alınamadı. Tarayıcıdan konum izni verip tekrar deneyin.";
+                yakinBtn.disabled = false;
+            },
+            { enableHighAccuracy: true, timeout: 10000 }
+        );
+    });
+</script>
+
+{% endblock %}

@@ -12,6 +12,7 @@ venv/
 .env
 .env.*
 ai.env
+ai.env.*
 !.env.example
 
 # VS Code

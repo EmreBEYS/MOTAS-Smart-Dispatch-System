@@ -1,4 +1,4 @@
-from flask import Flask, render_template, redirect, url_for, request, send_file, session, flash
+from flask import Flask, render_template, redirect, url_for, request, send_file, session, flash, jsonify
 from urllib.parse import urlparse
 from functools import wraps
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -20,6 +20,7 @@ from dotenv import load_dotenv
 from openai import OpenAI
 
 from config import Config
+from konum import KonumHatasi, KoordinatHatasi, konum_tablosu_oku, koordinat_dogrula, konumlari_yaz
 
 
 
@@ -235,7 +236,7 @@ def duraktan_gecen_hatlari_getir(durak_adi):
 
         cur.execute("""
             SELECT DISTINCT h.hat_id, h.hat_kodu, h.hat_adi
-            FROM hat_durak hd
+            FROM hat_durak_tum hd
             JOIN duraklar d ON d.durak_id = hd.durak_id
             JOIN hatlar h ON h.hat_id = hd.hat_id
             WHERE h.aktif = TRUE
@@ -615,6 +616,52 @@ def public_hatlar():
 
 
 
+YON_ETIKETLERI = {"gidis": "Gidiş", "donus": "Dönüş", "ring": "Tek yön / ring"}
+
+
+def hat_yonlerini_getir(cur, hat_id):
+    """Hattın yönlerini, sıralı durakları ve güzergâh çizgisiyle döndürür."""
+    cur.execute("""
+        SELECT yon_id, yon_tipi, yon_basligi, guzergah
+        FROM hat_yonleri
+        WHERE hat_id = %s AND aktif = TRUE
+        ORDER BY CASE yon_tipi WHEN 'gidis' THEN 1 WHEN 'donus' THEN 2 ELSE 3 END
+    """, (hat_id,))
+    yonler = [dict(y, baslik=YON_ETIKETLERI.get(y["yon_tipi"], y["yon_tipi"]), duraklar=[])
+              for y in cur.fetchall()]
+    if not yonler:
+        return []
+
+    cur.execute("""
+        SELECT yd.yon_id, yd.durak_sirasi, d.durak_id, d.durak_adi, d.latitude, d.longitude
+        FROM hat_yonu_duraklari yd
+        JOIN duraklar d ON d.durak_id = yd.durak_id
+        WHERE yd.yon_id = ANY(%s)
+        ORDER BY yd.yon_id, yd.durak_sirasi
+    """, ([y["yon_id"] for y in yonler],))
+    sozluk = {y["yon_id"]: y for y in yonler}
+    for d in cur.fetchall():
+        sozluk[d["yon_id"]]["duraklar"].append(d)
+    return [y for y in yonler if y["duraklar"]]
+
+
+def harita_yonu(yon):
+    """Bir yönü haritaya gömülecek JSON yapısına çevirir."""
+    duraklar = [
+        {"id": d["durak_id"], "ad": d["durak_adi"], "sira": d["durak_sirasi"],
+         "lat": float(d["latitude"]), "lon": float(d["longitude"])}
+        for d in yon["duraklar"]
+        if d["latitude"] is not None and d["longitude"] is not None
+    ]
+    cizgi = yon["guzergah"]
+    return {
+        "baslik": yon["baslik"],
+        "duraklar": duraklar,
+        "cizgi": cizgi or [[d["lat"], d["lon"]] for d in duraklar],
+        "yaklasik": not cizgi,
+    }
+
+
 @app.route("/hat-detay/<int:hat_id>")
 def hat_detay(hat_id):
     conn = None
@@ -651,10 +698,16 @@ def hat_detay(hat_id):
             FROM hat_durak hd
             JOIN duraklar d ON d.durak_id = hd.durak_id
             WHERE hd.hat_id = %s
-            ORDER BY hd.durak_sirasi ASC
+            ORDER BY hd.durak_sirasi ASC, hd.id ASC
         """, (hat_id,))
 
         duraklar = cur.fetchall()
+
+        # Yön bazlı veri varsa onu kullan; yoksa eski tek listeye düş
+        yonler = hat_yonlerini_getir(cur, hat_id)
+        if not yonler and duraklar:
+            yonler = [{"baslik": "Tüm duraklar", "yon_basligi": None,
+                       "guzergah": None, "duraklar": duraklar}]
 
         # 3) Hattın sefer saatleri
         cur.execute("""
@@ -743,7 +796,8 @@ def hat_detay(hat_id):
     return render_template(
         "pages/hat_detay.html",
         hat=hat,
-        duraklar=duraklar,
+        yonler=yonler,
+        harita_verisi=[harita_yonu(y) for y in yonler],
         sefer_gruplu=sefer_gruplu
     )
 
@@ -826,8 +880,16 @@ def public_durak_detay(durak_id):
                 h.hat_id,
                 h.hat_kodu,
                 h.hat_adi,
-                MIN(hd.durak_sirasi) AS durak_sirasi
-            FROM hat_durak hd
+                MIN(hd.durak_sirasi) AS durak_sirasi,
+                (SELECT COUNT(DISTINCT x.durak_id) FROM hat_durak_tum x
+                  WHERE x.hat_id = h.hat_id) AS toplam_durak,
+                (SELECT COUNT(*) FROM seferler s
+                  WHERE s.hat_id = h.hat_id) AS toplam_sefer,
+                (SELECT COUNT(*) FROM seferler s
+                  WHERE s.hat_id = h.hat_id AND s.yon = 'Gidiş') AS gidis_sefer_sayisi,
+                (SELECT COUNT(*) FROM seferler s
+                  WHERE s.hat_id = h.hat_id AND s.yon = 'Dönüş') AS donus_sefer_sayisi
+            FROM hat_durak_tum hd
             JOIN hatlar h ON h.hat_id = hd.hat_id
             WHERE hd.durak_id = %s
               AND h.aktif = TRUE
@@ -861,6 +923,102 @@ def public_durak_detay(durak_id):
             cur.close()
         if conn:
             conn.close()
+
+
+# ==================================================
+# HARİTA VE YAKIN DURAKLAR
+# ==================================================
+
+@app.route('/harita')
+def durak_haritasi():
+    return render_template('pages/harita.html')
+
+
+@app.route('/harita/duraklar.json')
+def harita_duraklari():
+    conn = None
+    cur = None
+
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor()
+        cur.execute("""
+            SELECT durak_id, durak_adi, latitude, longitude
+            FROM duraklar
+            WHERE aktif = TRUE AND latitude IS NOT NULL AND longitude IS NOT NULL
+            ORDER BY durak_id
+        """)
+        yanit = jsonify([[r[0], r[1], float(r[2]), float(r[3])] for r in cur.fetchall()])
+        yanit.headers["Cache-Control"] = "public, max-age=300"
+        return yanit
+
+    except Exception:
+        app.logger.exception("Harita durakları alınamadı")
+        return jsonify(hata=GENEL_HATA_MESAJI), 500
+
+    finally:
+        if cur:
+            cur.close()
+        if conn:
+            conn.close()
+
+
+# Konum kişisel veridir: URL'ye ve sunucu loglarına düşmemesi için POST gövdesinde alınır
+@app.route('/yakin-duraklar', methods=['POST'])
+@limiter.limit("30 per minute")
+def yakin_duraklar():
+    veri = request.get_json(silent=True)
+    if not isinstance(veri, dict):
+        return jsonify(hata="Geçersiz istek."), 400
+    try:
+        enlem, boylam = koordinat_dogrula(veri.get("lat"), veri.get("lon"))
+    except KoordinatHatasi:
+        return jsonify(hata="Konumunuz Malatya hizmet alanı dışında görünüyor."), 400
+
+    conn = None
+    cur = None
+
+    try:
+        conn, cur = get_dict_cursor()
+        cur.execute("""
+            WITH yakin AS (
+                SELECT durak_id, durak_adi, latitude, longitude,
+                       6371000 * 2 * ASIN(SQRT(LEAST(1,
+                           POWER(SIN(RADIANS(latitude::float8 - %(lat)s) / 2), 2)
+                         + COS(RADIANS(%(lat)s)) * COS(RADIANS(latitude::float8))
+                         * POWER(SIN(RADIANS(longitude::float8 - %(lon)s) / 2), 2)
+                       ))) AS mesafe
+                FROM duraklar
+                WHERE aktif = TRUE AND latitude IS NOT NULL AND longitude IS NOT NULL
+                ORDER BY mesafe
+                LIMIT 10
+            )
+            SELECT y.durak_id, y.durak_adi, y.latitude, y.longitude, y.mesafe,
+                   COALESCE((SELECT ARRAY_AGG(DISTINCT h.hat_kodu::text ORDER BY h.hat_kodu::text)
+                             FROM hat_durak_tum hd
+                             JOIN hatlar h ON h.hat_id = hd.hat_id
+                             WHERE hd.durak_id = y.durak_id AND h.aktif = TRUE), '{}') AS hatlar
+            FROM yakin y
+            ORDER BY y.mesafe
+        """, {"lat": enlem, "lon": boylam})
+        return jsonify([
+            {"id": d["durak_id"], "ad": d["durak_adi"],
+             "lat": float(d["latitude"]), "lon": float(d["longitude"]),
+             "mesafe": round(d["mesafe"]), "hatlar": d["hatlar"]}
+            for d in cur.fetchall()
+        ])
+
+    except Exception:
+        app.logger.exception("Yakın duraklar alınamadı")
+        return jsonify(hata=GENEL_HATA_MESAJI), 500
+
+    finally:
+        if cur:
+            cur.close()
+        if conn:
+            conn.close()
+
+
 # --------------------------------------------------
 # AUTH
 # --------------------------------------------------
@@ -1315,15 +1473,133 @@ def admin_duraklar_excel():
         if conn:
             conn.close()
 
+# --------------------------------------------------
+# ADMIN KONUM RAPORU + TOPLU İÇE AKTARMA
+# --------------------------------------------------
+
+@app.route('/admin/konum-raporu')
+@admin_required
+def admin_konum_raporu():
+    conn = None
+    cur = None
+
+    try:
+        conn, cur = get_dict_cursor()
+        cur.execute("""
+            SELECT COUNT(*) AS toplam,
+                   COUNT(*) FILTER (WHERE latitude IS NOT NULL AND longitude IS NOT NULL) AS konumlu
+            FROM duraklar WHERE aktif = TRUE
+        """)
+        ozet = cur.fetchone()
+
+        cur.execute("""
+            SELECT d.durak_id, d.durak_kodu, d.durak_adi,
+                   (SELECT STRING_AGG(DISTINCT h.hat_kodu, ', ')
+                    FROM hat_durak_tum hd JOIN hatlar h ON h.hat_id = hd.hat_id
+                    WHERE hd.durak_id = d.durak_id) AS hatlar
+            FROM duraklar d
+            WHERE d.aktif = TRUE AND (d.latitude IS NULL OR d.longitude IS NULL)
+            ORDER BY d.durak_kodu
+        """)
+        konumsuz = cur.fetchall()
+
+        cur.execute("""
+            SELECT * FROM (
+                SELECT h.hat_id, h.hat_kodu, h.hat_adi,
+                       (SELECT COUNT(*) FROM hat_durak_tum x WHERE x.hat_id = h.hat_id) AS durak_sayisi,
+                       (SELECT COUNT(*) FROM seferler s WHERE s.hat_id = h.hat_id) AS sefer_sayisi,
+                       EXISTS (SELECT 1 FROM hat_yonleri y WHERE y.hat_id = h.hat_id AND y.aktif) AS yon_var,
+                       EXISTS (SELECT 1 FROM hat_yonleri y WHERE y.hat_id = h.hat_id AND y.aktif)
+                         AND NOT EXISTS (SELECT 1 FROM hat_yonleri y
+                                         WHERE y.hat_id = h.hat_id AND y.aktif AND y.guzergah IS NULL) AS cizgi_var
+                FROM hatlar h WHERE h.aktif = TRUE
+            ) t
+            WHERE durak_sayisi = 0 OR sefer_sayisi = 0 OR NOT yon_var OR NOT cizgi_var
+            ORDER BY hat_kodu
+        """)
+        eksik_hatlar = cur.fetchall()
+
+        return render_template('admin/konum-raporu.html', active_page='konum_raporu',
+                               ozet=ozet, konumsuz=konumsuz, eksik_hatlar=eksik_hatlar)
+
+    except Exception:
+        app.logger.exception("Konum raporu oluşturulamadı")
+        return GENEL_HATA_MESAJI, 500
+
+    finally:
+        if cur:
+            cur.close()
+        if conn:
+            conn.close()
+
+
+@app.route('/admin/konum-ice-aktar', methods=['POST'])
+@admin_required
+def admin_konum_ice_aktar():
+    dosya = request.files.get('dosya')
+    if not dosya or not dosya.filename:
+        flash("Bir CSV veya XLSX dosyası seçin.", "warning")
+        return redirect(url_for('admin_konum_raporu'))
+
+    try:
+        konumlar, hatalar = konum_tablosu_oku(dosya, dosya.filename)
+    except KonumHatasi as e:
+        flash(f"Dosya okunamadı: {e.mesaj}", "warning")
+        return redirect(url_for('admin_konum_raporu'))
+    except Exception:
+        app.logger.exception("Konum dosyası okunamadı")
+        flash("Dosya okunamadı veya bozuk.", "warning")
+        return redirect(url_for('admin_konum_raporu'))
+
+    conn = None
+    cur = None
+
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor()
+        guncellenen, bilinmeyen = konumlari_yaz(
+            cur, konumlar, uzerine_yaz=request.form.get('uzerine_yaz') == 'true')
+        conn.commit()
+        flash(f"{guncellenen} durağın konumu kaydedildi. "
+              f"{len(bilinmeyen)} bilinmeyen durak kodu, {len(hatalar)} hatalı satır atlandı.", "success")
+        for hata in hatalar[:10]:
+            flash(hata, "warning")
+
+    except Exception:
+        if conn:
+            conn.rollback()
+        app.logger.exception("Konumlar içe aktarılamadı")
+        flash(GENEL_HATA_MESAJI, "warning")
+
+    finally:
+        if cur:
+            cur.close()
+        if conn:
+            conn.close()
+
+    return redirect(url_for('admin_konum_raporu'))
+
+
 @app.route('/admin/durak-ekle', methods=['GET', 'POST'])
 @admin_required
 def admin_durak_ekle():
     if request.method == 'POST':
-        durak_kodu = request.form.get('durak_kodu')
-        durak_adi = request.form.get('durak_adi')
-        latitude = request.form.get('latitude')
-        longitude = request.form.get('longitude')
+        durak_kodu = (request.form.get('durak_kodu') or '').strip()
+        durak_adi = (request.form.get('durak_adi') or '').strip()
         aktif = True if request.form.get('aktif') == 'true' else False
+
+        hata = None
+        if not durak_kodu or not durak_adi:
+            hata = "Durak kodu ve durak adı zorunludur."
+        else:
+            try:
+                latitude, longitude = koordinat_dogrula(
+                    request.form.get('latitude'), request.form.get('longitude'))
+            except KoordinatHatasi as e:
+                hata = e.mesaj
+        if hata:
+            return render_template('admin/durak-ekle.html', active_page='durak_yonetimi',
+                                   hata=hata, form=request.form), 400
 
         conn = None
         cur = None
@@ -1339,6 +1615,11 @@ def admin_durak_ekle():
 
             conn.commit()
             return redirect(url_for('admin_duraklar'))
+
+        except psycopg2.errors.UniqueViolation:
+            conn.rollback()
+            return render_template('admin/durak-ekle.html', active_page='durak_yonetimi',
+                                   hata="Bu durak kodu zaten kayıtlı.", form=request.form), 409
 
         except Exception as e:
             if conn:
@@ -1356,7 +1637,8 @@ def admin_durak_ekle():
 
     return render_template(
         'admin/durak-ekle.html',
-        active_page='durak_yonetimi'
+        active_page='durak_yonetimi',
+        form={}
     )
 
 @app.route('/admin/durak/<int:durak_id>')
@@ -1396,7 +1678,7 @@ def admin_durak_detay(durak_id):
                 h.hat_adi,
                 h.aktif,
                 hd.durak_sirasi
-            FROM public.hat_durak hd
+            FROM public.hat_durak_tum hd
             JOIN public.hatlar h ON h.hat_id = hd.hat_id
             WHERE hd.durak_id = %s
             ORDER BY 
@@ -1443,9 +1725,16 @@ def admin_durak_duzenle(durak_id):
 
         if request.method == 'POST':
             durak_adi = request.form.get('durak_adi')
-            latitude = request.form.get('latitude')
-            longitude = request.form.get('longitude')
             aktif = True if request.form.get('aktif') == 'true' else False
+            try:
+                latitude, longitude = koordinat_dogrula(
+                    request.form.get('latitude'), request.form.get('longitude'))
+            except KoordinatHatasi as e:
+                durak = {'durak_id': durak_id, 'durak_adi': durak_adi, 'aktif': aktif,
+                         'latitude': request.form.get('latitude'),
+                         'longitude': request.form.get('longitude')}
+                return render_template('admin/durak-duzenle.html', active_page='durak_yonetimi',
+                                       durak=durak, hata=e.mesaj), 400
 
             cur.execute("""
                 UPDATE duraklar

@@ -1,8 +1,10 @@
-{% extends 'admin/base_admin.html' %} {% block title %}Durak Düzenle{% endblock %} {% block page_title %}Durak Düzenle{% endblock %} {% block content %}
+{% extends 'admin/base_admin.html' %} {% block title %}Durak Düzenle{% endblock %} {% block page_title %}Durak Düzenle{% endblock %} {% block head %}{% include 'partials/harita_kaynaklari.html' %}{% endblock %} {% block content %}
 
 <div class="page-card">
     <h2>Durak Düzenle</h2>
     <p>Seçili durağın bilgilerini güncelleyebilirsin.</p>
+
+    {% if hata %}<div class="form-mesaj" role="alert">{{ hata }}</div>{% endif %}
 
     <form action="{{ url_for('admin_durak_duzenle', durak_id=durak.durak_id) }}" method="POST"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="form-grid">
@@ -13,14 +15,27 @@
 
             <div class="form-group">
                 <label for="latitude">Enlem (Latitude)</label>
-                <input type="text" id="latitude" name="latitude" class="form-input" value="{{ durak.latitude }}" required>
+                <input type="text" id="latitude" name="latitude" class="form-input" value="{{ durak.latitude if durak.latitude is not none else '' }}" required>
             </div>
 
             <div class="form-group">
                 <label for="longitude">Boylam (Longitude)</label>
-                <input type="text" id="longitude" name="longitude" class="form-input" value="{{ durak.longitude }}" required>
+                <input type="text" id="longitude" name="longitude" class="form-input" value="{{ durak.longitude if durak.longitude is not none else '' }}" required>
+            </div>
+            <div class="form-group">
+                <label for="aktif">Durum</label>
+                <select id="aktif" name="aktif" class="select-input">
+                    <option value="true">Aktif</option>
+                    <option value="false" {% if not durak.aktif %}selected{% endif %}>Pasif</option>
+                </select>
             </div>
         </div>
+
+        <p style="margin-top: 16px;">Konumu haritaya tıklayarak seçebilir veya işaretçiyi sürükleyebilirsin.</p>
+        <div id="konumHaritasi" class="harita-kutu"></div>
+        <script>
+            konumSecici("konumHaritasi", document.getElementById("latitude"), document.getElementById("longitude"));
+        </script>
 
         <div class="toolbar" style="margin-top: 20px;">
             <button type="submit" class="btn btn-primary">Güncelle</button>

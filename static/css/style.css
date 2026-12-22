@@ -2255,3 +2255,109 @@ a {
         grid-template-columns: 1fr;
     }
 }
+
+/* HARİTA */
+.harita-section {
+    width: min(1280px, 94%);
+    margin: 30px auto;
+}
+
+.harita-ust {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+}
+
+.harita-ust p,
+.harita-not {
+    margin-top: 6px;
+    color: #4b5563;
+}
+
+.harita-btn {
+    border: none;
+    cursor: pointer;
+    background: #138a52;
+    color: #fff;
+}
+
+.harita-btn:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+.harita-govde {
+    display: flex;
+    gap: 16px;
+}
+
+.harita-kutu {
+    /* isolation: Leaflet katmanları açılır menünün üstüne çıkmasın */
+    isolation: isolate;
+    width: 100%;
+    height: 460px;
+    border-radius: 16px;
+    margin-top: 14px;
+}
+
+.harita-kutu.buyuk {
+    flex: 1;
+    min-width: 0;
+    height: 70vh;
+    margin-top: 0;
+}
+
+.yakin-liste {
+    width: 320px;
+    max-height: 70vh;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.yakin-liste[hidden] {
+    display: none;
+}
+
+.yakin-liste button {
+    display: grid;
+    gap: 4px;
+    width: 100%;
+    text-align: left;
+    padding: 12px;
+    margin-bottom: 8px;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    background: #fff;
+    cursor: pointer;
+    font: inherit;
+}
+
+.yakin-liste button:hover {
+    border-color: #138a52;
+}
+
+.yakin-liste span {
+    font-size: 14px;
+    color: #4b5563;
+}
+
+.yon-baslik {
+    margin: 22px 0 12px;
+}
+
+@media (max-width: 850px) {
+    .harita-govde {
+        flex-direction: column;
+    }
+    .harita-kutu.buyuk {
+        flex: none;
+        height: 55vh;
+    }
+    .yakin-liste {
+        width: 100%;
+        max-height: none;
+    }
+}
