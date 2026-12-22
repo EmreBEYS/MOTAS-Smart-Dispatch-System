@@ -1,56 +1,76 @@
 # 🚌 MOTAŞ Smart Dispatch System
 
-A modern public transportation management system developed for **Malatya Metropolitan Municipality Transportation Services (MOTAŞ)**.
+A public transport web app for Malatya, Türkiye: route search, stop maps and departure times for passengers, and a
+management panel for the people who keep that data up to date.
 
-This project was developed to digitalize urban transportation management by providing passenger services, route management, stop management, AI-assisted route planning, and an administrative control panel.
+> ⚠️ This is a student/portfolio project. It is **not an official MOTAŞ application** and is not affiliated with
+> MOTAŞ or Malatya Metropolitan Municipality. Check times on [motas.com.tr](https://motas.com.tr) before you travel.
 
-> ⚠️ This project is an academic/personal portfolio project and is **not an official MOTAŞ application**.
+![Home page](docs/screenshots/home.jpg)
+
+**Türkçe özet:** Malatya için hat, durak, sefer saati ve yol tarifi sunan bir öğrenci projesi. 98 hat, 3.900'den fazla
+durak ve 6.400'den fazla sefer saatiyle çalışır; operatör ve yönetici rolleri olan bir yönetim paneli içerir.
+Kurulum için aşağıdaki "Installation" bölümündeki komutları sırayla çalıştırın. Yol haritası: [ROADMAP.md](ROADMAP.md)
 
 ---
 
 # 🚀 Features
 
-## Passenger Side
+## For passengers
 
-- 🏠 Modern responsive homepage
-- 🤖 AI-assisted route recommendation
-- 🚌 Bus route information
-- 🚏 Bus stop information
-- 🔍 Search system
-- 🗺️ Stop map, route maps and nearby stops (Leaflet + OpenStreetMap)
-- 📢 Announcement system
-- 🔑 User registration & login
-- 📱 Mobile-friendly interface
+- **Direct route finder:** which line to take, in which direction, where to get on and off, and the next departure
+- **Line pages:** timetable by day type with the next trip highlighted, stops in order, and the route on a map
+- **Stop map and nearby stops:** Leaflet + OpenStreetMap; the visitor's location is sent in the request body, never in a URL
+- **Turkish-aware search:** `inonu` finds `İNÖNÜ`, with suggestions while typing
+- **Requests:** complaints, suggestions and lost items, each with a reference number
+- Announcements, current weather, and a layout that works on phones
 
----
+| Route finder | Line details |
+|---|---|
+| ![Route finder](docs/screenshots/route-planner.jpg) | ![Line details](docs/screenshots/line-detail.jpg) |
+| **Lines** | **Nearby stops** |
+| ![Lines](docs/screenshots/lines.jpg) | ![Nearby stops](docs/screenshots/map.jpg) |
 
-## Administration Panel
+<p>
+  <img src="docs/screenshots/mobile-home.jpg" width="240" alt="Home page on a phone">
+  <img src="docs/screenshots/mobile-line.jpg" width="240" alt="Line details on a phone">
+</p>
 
-- Dashboard
-- Route Management
-- Stop Management
-- Bus Management
-- Driver Management
-- Trip Scheduling
-- Announcement Management
-- User Management
-- Complaint and lost-item management
-- Roles and audit log
+## For staff
+
+- Dashboard with live counts and the longest-waiting requests
+- Lines, trips, stops, vehicles, drivers, announcements, requests and lost items
+- Picking a stop's position on the map, bulk coordinate upload (CSV/XLSX), Excel export
+- A report of stops without coordinates and lines with missing data
+- **Audit log:** who changed what and when; personal data is not written to it
+
+| Dashboard | Audit log |
+|---|---|
+| ![Dashboard](docs/screenshots/admin-dashboard.jpg) | ![Audit log](docs/screenshots/audit-log.jpg) |
+
+### Roles
+
+| Role | Access |
+|---|---|
+| Kullanıcı (user) | Public site |
+| Operatör (operator) | Lines, stops, trips, vehicles, drivers, announcements, requests |
+| Yönetici (admin) | Everything above, plus user roles and the audit log |
 
 ---
 
 # 🛠 Technologies
 
-- Python
-- Flask
-- HTML5
-- CSS3
-- JavaScript
-- PostgreSQL
-- SQLAlchemy, Flask-Migrate
-- Docker
-- Leaflet + OpenStreetMap
-- OpenAI API
+| Area | Used |
+|---|---|
+| Backend | Python, Flask, SQLAlchemy, Flask-Migrate, WTForms |
+| Database | PostgreSQL |
+| Frontend | Jinja templates, plain CSS and JavaScript, Leaflet |
+| Optional | OpenAI API (transfer suggestions), Open-Meteo (weather) |
+| Running | Gunicorn, Docker Compose |
+| Tests | pytest on SQLite and PostgreSQL |
+
+Security: hashed passwords, CSRF protection on every form, rate limits, validated uploads, and roles read from the
+database on each request.
 
 ---
 
@@ -113,6 +133,22 @@ TEST_DATABASE_URL=postgresql://localhost/motas_test pytest      # same tests on 
 
 # 📁 Project Structure
 
+```mermaid
+flowchart LR
+    V[Visitor] --> P[public]
+    V --> A[auth]
+    V --> I[api]
+    S[Staff] --> D[admin]
+    P --> H[services]
+    I --> H
+    D --> H
+    A --> M[models]
+    H --> M
+    D --> L[audit log]
+    M --> DB[(PostgreSQL)]
+    L --> DB
+```
+
 ```
 app.py                  entry point (python app.py, flask, gunicorn app:app)
 config.py               settings from environment variables
@@ -123,7 +159,7 @@ motas_app/
   yetki.py              session and role checks
   hatalar.py            central error pages
   blueprints/           public, auth, api, admin/
-  services/             route_planner, ai_assistant, export, ulasim, konum, dosya, denetim
+  services/             route_planner, ai_assistant, export, ulasim, konum, hava, dosya, denetim
 migrations/             Flask-Migrate (Alembic) versions
 database/               data import and one-off maintenance scripts
 templates/  static/     user interface
@@ -131,90 +167,33 @@ tests/
 Dockerfile  docker-compose.yml
 ```
 
-## Roles
+---
 
-| Role | Access |
-|---|---|
-| Kullanıcı (user) | Public site |
-| Operatör (operator) | Lines, stops, trips, vehicles, drivers, announcements, requests |
-| Yönetici (admin) | Everything above, plus user roles and the audit log |
+# 📌 Status
+
+Known limits:
+
+- Only direct routes are found; routes with transfers are planned (Phase 5).
+- Times are departures from a line's first stop, not arrival predictions. There is no live vehicle tracking.
+- Public holidays are not detected automatically.
+- The Docker setup has not been tested yet.
+
+Next steps, including transfers, live tracking and occupancy prediction, are in [ROADMAP.md](ROADMAP.md) (Turkish).
 
 ---
 
-# 📸 Screenshots
+# 📚 Data and credits
 
-## Homepage
-
-![Homepage](docs/screenshots/home.PNG)
-
----
-
-## Homepage Services
-
-![Services](docs/screenshots/home2.JPG)
-
----
-
-## Login Page
-
-![Login](docs/screenshots/login.JPG)
-
----
-
-## Register Page
-
-![Register](docs/screenshots/register.JPG)
-
----
-
-## Bus Routes
-
-![Routes](docs/screenshots/station.JPG)
-
----
-
-## Bus Stop Details
-
-![Bus Stop](docs/screenshots/stationdetails.JPG)
-
----
-
-## Admin Dashboard
-
-![Admin](docs/screenshots/admin.JPG)
-
----
-
-## Footer
-
-![Footer](docs/screenshots/footee.PNG)
-
----
-
-# 📌 Future Improvements
-
-- Live vehicle tracking
-- Passenger density prediction
-- Traffic analysis
-- Real-time notifications
-- Mobile application
-- GIS integration
-- AI-supported dispatch optimization
+- Line, stop and timetable data: public pages of [motas.com.tr](https://motas.com.tr). The MOTAŞ name, logo and video belong to their owners.
+- Maps: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, drawn with [Leaflet](https://leafletjs.com)
+- Weather: [Open-Meteo](https://open-meteo.com)
 
 ---
 
 # 👨‍💻 Developer
 
-**Yunus Emre KUL**
-
-Computer Engineering Student
-
-GitHub
-
-https://github.com/EmreBEYS
-
----
+**Yunus Emre KUL**, Computer Engineering Student · [github.com/EmreBEYS](https://github.com/EmreBEYS)
 
 # 📄 License
 
-This repository is published for educational and portfolio purposes.
+The source code is released under the [MIT License](LICENSE). It does not cover the MOTAŞ data and brand material listed above.

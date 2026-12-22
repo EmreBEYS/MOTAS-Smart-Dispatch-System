@@ -95,7 +95,7 @@ Arayüz de yenilendi: yön kontrollü direkt rota, sıradaki kalkışlar, Türk�
 | 6.1 | pytest: giriş/kayıt, yetki, rota motoru, koordinat doğrulama | 🟡 | ⬜ |
 | 6.2 | GitHub Actions: ruff + pytest | 🟡 | ⬜ |
 | 6.3 | gunicorn + reverse proxy, HTTPS, ortam ayrımı (dev/prod) | 🟡 | ⬜ |
-| 6.4 | README (TR/EN), mimari diyagramı, güncel ekran görüntüleri | 🟢 | ⬜ |
+| 6.4 | README (TR/EN), mimari diyagramı, güncel ekran görüntüleri | 🟢 | ✅ |
 
 ---
 
