@@ -17,6 +17,7 @@ This project was developed to digitalize urban transportation management by prov
 - 🚌 Bus route information
 - 🚏 Bus stop information
 - 🔍 Search system
+- 🗺️ Stop map, route maps and nearby stops (Leaflet + OpenStreetMap)
 - 📢 Announcement system
 - 🔑 User registration & login
 - 📱 Mobile-friendly interface
@@ -79,6 +80,10 @@ python app.py                   # http://127.0.0.1:5001
   `UPDATE users SET role_id = 1 WHERE email = 'you@example.com';`
 - Upgrading an older database with plain-text passwords:  
   `python database/migrate_password_hash.py` (then re-run with `--drop-plain`).
+- Upgrading an older database for maps (Phase 3): `psql -d motas -f database/migrate_faz3.sql`
+- Import stop coordinates and route shapes:  
+  `python database/motas_verisi_indir.py`, then `python database/konum_ice_aktar.py` (dry run) and again with `--uygula` to save.  
+  A CSV/XLSX with `durak_kodu, latitude, longitude` also works, from the command line or Admin → Konum Raporu.
 - Tests: `pip install -r requirements-dev.txt && pytest`
 
 ---

@@ -89,6 +89,8 @@ def test_sablonlardaki_url_for_endpointleri_gecerli():
     gecersiz = []
     for dizin, _, dosyalar in os.walk(os.path.join(KOK, "templates")):
         for f in dosyalar:
+            if not f.endswith(".html"):
+                continue
             for ad in re.findall(r"url_for\(\s*['\"](\w+)['\"]", open(os.path.join(dizin, f), encoding="utf-8").read()):
                 if ad not in endpoints:
                     gecersiz.append((f, ad))

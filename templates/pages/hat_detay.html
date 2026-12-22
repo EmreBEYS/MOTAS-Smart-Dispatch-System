@@ -1,4 +1,4 @@
-{% extends 'base.html' %} {% block title %}{{ hat.hat_kodu }} Hat Detayı{% endblock %} {% block content %}
+{% extends 'base.html' %} {% block title %}{{ hat.hat_kodu }} Hat Detayı{% endblock %} {% block head %}{% include 'partials/harita_kaynaklari.html' %}{% endblock %} {% block content %}
 
 <section class="hat-detay-section">
     <div class="hat-detay-container">
@@ -77,27 +77,27 @@
                 Hattın geçtiği duraklar durak sırasına göre listelenmektedir.
             </p>
 
+            {% for yon in yonler %}
+            <h3 class="yon-baslik">{{ yon.baslik }}{% if yon.yon_basligi %}: {{ yon.yon_basligi }}{% endif %} ({{ yon.duraklar|length }} durak)</h3>
             <div class="durak-zaman-cizgisi">
-                {% for durak in duraklar %}
+                {% for durak in yon.duraklar %}
                 <div class="hat-durak-item">
                     <div class="hat-durak-sira">
                         {{ durak.durak_sirasi }}
                     </div>
 
                     <div class="hat-durak-bilgi">
-                        <h3>{{ durak.durak_adi }}</h3>
-
-                        {% if durak.latitude and durak.longitude %}
-                        <p>{{ durak.latitude }} / {{ durak.longitude }}</p>
-                        {% else %}
+                        <h3><a href="{{ url_for('public_durak_detay', durak_id=durak.durak_id) }}">{{ durak.durak_adi }}</a></h3>
+                        {% if durak.latitude is none or durak.longitude is none %}
                         <p>Konum bilgisi bulunamadı.</p>
                         {% endif %}
                     </div>
                 </div>
-                {% else %}
-                <p>Bu hatta ait durak bilgisi bulunamadı.</p>
                 {% endfor %}
             </div>
+            {% else %}
+            <p>Bu hatta ait durak bilgisi bulunamadı.</p>
+            {% endfor %}
         </div>
 
         <div id="guzergah" class="hat-tab-panel">
@@ -107,16 +107,20 @@
                 <h3>{{ hat.hat_kodu }} Güzergah Bilgisi</h3>
                 <p>{{ hat.hat_adi }}</p>
 
-                {% if duraklar %}
+                {% for yon in yonler %}
                 <div class="guzergah-ozet">
-                    <strong>Başlangıç Durağı:</strong> {{ duraklar[0].durak_adi }} <br>
-                    <strong>Bitiş Durağı:</strong> {{ duraklar[-1].durak_adi }}
+                    <strong>{{ yon.baslik }}:</strong> {{ yon.duraklar[0].durak_adi }} → {{ yon.duraklar[-1].durak_adi }}
                 </div>
-                {% endif %}
+                {% endfor %}
 
-                <p class="hat-aciklama">
-                    Harita entegrasyonu sonraki geliştirme aşamalarında eklenebilir.
-                </p>
+                {% if harita_verisi|selectattr('duraklar')|list %}
+                <div id="hatHaritasi" class="harita-kutu"></div>
+                {% if harita_verisi|selectattr('yaklasik')|list %}
+                <p class="harita-not">Kesikli çizgi yaklaşıktır: bu hattın resmi güzergâh çizgisi bulunmadığı için duraklar düz çizgiyle birleştirildi.</p>
+                {% endif %}
+                {% else %}
+                <p class="harita-not">Bu hattın duraklarında konum bilgisi bulunmuyor.</p>
+                {% endif %}
             </div>
         </div>
 
@@ -141,7 +145,10 @@
     </div>
 </section>
 
+<script type="application/json" id="hatVerisi">{{ harita_verisi|tojson }}</script>
 <script>
+    let hatHaritasiSigdir = null;
+
     function openHatTab(event, tabId) {
         const panels = document.querySelectorAll(".hat-tab-panel");
         const buttons = document.querySelectorAll(".hat-tab-btn");
@@ -156,6 +163,11 @@
 
         document.getElementById(tabId).classList.add("active");
         event.currentTarget.classList.add("active");
+
+        // Harita gizli sekmede boyutlanamadığı için sekme ilk açıldığında kurulur
+        if (tabId === "guzergah" && !hatHaritasiSigdir && document.getElementById("hatHaritasi")) {
+            hatHaritasiSigdir = hatHaritasi("hatHaritasi", veriOku("hatVerisi"));
+        }
     }
 </script>
 

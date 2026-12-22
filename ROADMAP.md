@@ -41,15 +41,21 @@ Durum: ⬜ Başlamadı · 🟦 Sürüyor · ✅ Bitti
 
 | # | İş | Öncelik | Durum |
 |---|----|---------|-------|
-| 3.1 | Koordinat doğrulama (sayı + Malatya sınırları, virgül/nokta) | 🟠 | ⬜ |
-| 3.2 | Gerçek durak verisi: OSM Overpass / belediye listesi → toplu içe aktarma (CSV/Excel) | 🟠 | ⬜ |
-| 3.3 | Her hat için durak sırasını tamamla (`hat_durak`), eksik hat/durak raporu | 🟠 | ⬜ |
-| 3.4 | Leaflet + OpenStreetMap: durak haritası, hat güzergâhı çizgisi | 🟠 | ⬜ |
-| 3.5 | "Yakınımdaki durak" (tarayıcı konumu + mesafe sorgusu; ileride PostGIS) | 🟡 | ⬜ |
-| 3.6 | Admin panelde haritadan tıklayarak durak ekleme/konum seçme | 🟡 | ⬜ |
-| 3.7 | Hat güzergâhı için OSRM veya GTFS `shapes` ile gerçek yol çizgisi | 🟢 | ⬜ |
+| 3.1 | Koordinat doğrulama (sayı + Malatya sınırları, virgül/nokta) | 🟠 | ✅ |
+| 3.2 | Gerçek durak verisi: OSM Overpass / belediye listesi → toplu içe aktarma (CSV/Excel) | 🟠 | ✅ |
+| 3.3 | Her hat için durak sırasını tamamla (`hat_durak`), eksik hat/durak raporu | 🟠 | ✅ |
+| 3.4 | Leaflet + OpenStreetMap: durak haritası, hat güzergâhı çizgisi | 🟠 | ✅ |
+| 3.5 | "Yakınımdaki durak" (tarayıcı konumu + mesafe sorgusu; ileride PostGIS) | 🟡 | ✅ |
+| 3.6 | Admin panelde haritadan tıklayarak durak ekleme/konum seçme | 🟡 | ✅ |
+| 3.7 | Hat güzergâhı için OSRM veya GTFS `shapes` ile gerçek yol çizgisi | 🟢 | ✅ |
 
 **Çıkış kriteri:** Her aktif durağın doğrulanmış koordinatı var, her hat haritada görünüyor.
+
+**Sonuç (22.12.2026):** 3.920 aktif durağın 3.916'sının koordinatı var (kaynak: motas.com.tr hat ve durak sayfaları), 98 hattın tamamı haritada.
+Açık kalanlar (Admin → Konum Raporu'ndan izlenir):
+- Resmi kaynakta bulunmayan 4 durak konumsuz: 10058, 10782, 11873, 12047.
+- 150, 150Y ve 16M artık resmi listede yok; eski durak sırasıyla, yaklaşık (kesikli) çizgiyle gösteriliyor. 260'ın dönüş çizgisi de yaklaşık.
+- Resmi listedeki 30 hat varyantı (ör. 18A-Ç, 2C, 7A, 8B) veritabanında ayrı hat olarak yok.
 
 ---
 

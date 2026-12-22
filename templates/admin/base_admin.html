@@ -7,6 +7,7 @@
     <title>{% block title %}Admin Panel{% endblock %}</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    {% block head %}{% endblock %}
 </head>
 
 <body>
@@ -31,6 +32,10 @@
 
                     <a href="{{ url_for('admin_duraklar') }}" class="sidebar-link {% if active_page == 'durak_yonetimi' %}active{% endif %}">
                         <i class="fas fa-location-dot"></i><span>Durak Yönetimi</span>
+                    </a>
+
+                    <a href="{{ url_for('admin_konum_raporu') }}" class="sidebar-link {% if active_page == 'konum_raporu' %}active{% endif %}">
+                        <i class="fas fa-map"></i><span>Konum Raporu</span>
                     </a>
 
                     <a href="{{ url_for('admin_araclar') }}" class="sidebar-link {% if active_page == 'otobus_yonetimi' %}active{% endif %}">

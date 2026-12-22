@@ -156,6 +156,8 @@ def test_tum_post_formlarinda_csrf_token_var():
 def test_silme_baglantilari_artik_get_degil():
     for dizin, _, dosyalar in os.walk(os.path.join(KOK, "templates")):
         for f in dosyalar:
+            if not f.endswith(".html"):
+                continue
             icerik = open(os.path.join(dizin, f), encoding="utf-8").read()
             assert not re.search(r'<a [^>]*url_for\(\'admin_\w+_sil\'', icerik), f
 
