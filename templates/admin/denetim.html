@@ -1,0 +1,18 @@
+{% extends 'admin/base_admin.html' %}
+{% block title %}Denetim kaydı{% endblock %}
+{% block page_title %}Denetim kaydı{% endblock %}
+{% macro deger(d) %}{% if d is none %}–{% elif d is true %}evet{% elif d is false %}hayır{% else %}{{ d }}{% endif %}{% endmacro %}
+{% block content %}
+<form class="suzgec">
+    <div class="alan"><label for="islem">İşlem</label><select id="islem" name="islem"><option value="">Tümü</option>{% for k, ad in islemler.items() %}<option value="{{ k }}" {{ 'selected' if k == islem }}>{{ ad }}</option>{% endfor %}</select></div>
+    <div class="alan"><label for="varlik">Tablo</label><select id="varlik" name="varlik"><option value="">Tümü</option>{% for v in varliklar %}<option {{ 'selected' if v == varlik }}>{{ v }}</option>{% endfor %}</select></div>
+    <button class="dugme ikincil">Süz</button><span class="soluk">{{ sayfa.total }} kayıt</span>
+</form>
+<div class="tablo"><table>
+    <thead><tr><th>Zaman</th><th>Kullanıcı</th><th>İşlem</th><th>Kayıt</th><th>Değişiklik</th></tr></thead>
+    <tbody>{% for k in sayfa.items %}<tr><td>{{ k.created_at|tarih(True) }}</td><td>{{ k.user_email }}</td><td>{{ islemler.get(k.islem, k.islem) }}</td><td>{{ k.varlik_adi or '-' }}<br><span class="kucuk soluk">{{ k.varlik }}{{ ' #' ~ k.varlik_id if k.varlik_id }}</span></td>
+        <td><pre>{% for alan, d in (k.degisiklik or {}).items() %}{{ alan }}: {% if k.islem == 'guncelleme' %}{{ deger(d[0]) }} → {{ deger(d[1]) }}{% else %}{{ deger(d) }}{% endif %}{{ '\n' if not loop.last }}{% endfor %}</pre></td></tr>
+    {% else %}<tr><td colspan="5">Kayıt yok. Panelde yapılan her ekleme, değişiklik ve silme burada görünür.</td></tr>{% endfor %}</tbody>
+</table></div>
+{{ m.sayfalama('admin.denetim_kayitlari', sayfa.page, sayfa.pages, islem=islem, varlik=varlik) }}
+{% endblock %}

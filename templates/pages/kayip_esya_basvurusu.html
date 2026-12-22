@@ -1,60 +1,17 @@
-{% extends "base.html" %} {% block title %}Kayıp Eşya Başvurusu{% endblock %} {% block content %}
-
-<section class="page-section">
-    <div class="page-card">
-        <h1>Kayıp Eşya Başvurusu</h1>
-
-        <p>
-            Otobüs, trambüs veya duraklarda unutulan eşyalar için aşağıdaki formu doldurarak başvuru oluşturabilirsiniz.
-        </p>
-
-        {% with messages = get_flashed_messages(with_categories=true) %} {% if messages %} {% for category, message in messages %}
-        <div class="alert alert-{{ category }}">
-            {{ message }}
-        </div>
-        {% endfor %} {% endif %} {% endwith %}
-
-        <form class="lost-form" method="POST"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <div class="form-group">
-                <label>Ad Soyad</label>
-                <input type="text" name="ad_soyad" required>
+{% extends 'base.html' %}
+{% block title %}Kayıp eşya başvurusu{% endblock %}
+{% block ust %}{% with baslik = 'Kayıp eşya başvurusu', aciklama = 'Otobüste, trambüste veya durakta unuttuğun eşya için.' %}{% include 'partials/sayfa_ust.html' %}{% endwith %}{% endblock %}
+{% block content %}
+<div class="kap bolum form-duzen">
+    <section class="kart">
+        {{ m.bildirimler() }}
+        <form method="POST" action="{{ url_for('public.kayip_esya_basvurusu') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-izgara">
+                {{ m.alan(form.esya_turu) }}{{ m.alan(form.hat_bilgisi) }}{{ m.alan(form.kayip_tarihi) }}{{ m.alan(form.ad_soyad) }}{{ m.alan(form.telefon) }}{{ m.alan(form.email) }}{{ m.alan(form.aciklama, True) }}
+                <div class="genis"><button class="dugme">Başvuruyu gönder</button></div>
             </div>
-
-            <div class="form-group">
-                <label>Telefon</label>
-                <input type="text" name="telefon" required>
-            </div>
-
-            <div class="form-group">
-                <label>E-posta</label>
-                <input type="email" name="email">
-            </div>
-
-            <div class="form-group">
-                <label>Kayıp Eşya Türü</label>
-                <input type="text" name="esya_turu" required>
-            </div>
-
-            <div class="form-group">
-                <label>Hat / Araç Bilgisi</label>
-                <input type="text" name="hat_bilgisi">
-            </div>
-
-            <div class="form-group">
-                <label>Kayıp Tarihi</label>
-                <input type="date" name="kayip_tarihi">
-            </div>
-
-            <div class="form-group">
-                <label>Açıklama</label>
-                <textarea name="aciklama" rows="5" required></textarea>
-            </div>
-
-            <button type="submit" class="lost-submit-btn">
-                Başvuruyu Gönder
-            </button>
         </form>
-    </div>
-</section>
-
+    </section>
+    <aside><div class="kart"><h3>Bulunma ihtimalini artır</h3><p class="soluk" style="margin-top: 6px;">Hat kodunu, bindiğin ve indiğin durağı, yaklaşık saati ve eşyanın rengini yaz.</p></div></aside>
+</div>
 {% endblock %}

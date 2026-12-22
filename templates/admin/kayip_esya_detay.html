@@ -1,0 +1,17 @@
+{% extends 'admin/base_admin.html' %}
+{% block title %}K-{{ basvuru.basvuru_id }}{% endblock %}
+{% block page_title %}{{ basvuru.esya_turu }}{% endblock %}
+{% block islemler %}<a class="dugme ikincil" href="{{ url_for('admin.kayip_esya') }}">Tüm kayıplar</a>{% endblock %}
+{% block content %}
+<div class="iki">
+    <section class="kart">
+        <dl class="bilgiler"><dt>Başvuru no</dt><dd>K-{{ basvuru.basvuru_id }}</dd><dt>Hat / araç</dt><dd>{{ basvuru.hat_bilgisi or '-' }}</dd><dt>Kayıp tarihi</dt><dd>{{ basvuru.kayip_tarihi|tarih }}</dd><dt>Başvuru tarihi</dt><dd>{{ basvuru.created_at|tarih(True) }}</dd><dt>Başvuran</dt><dd>{{ basvuru.ad_soyad }}</dd><dt>Telefon</dt><dd>{{ basvuru.telefon }}</dd><dt>E-posta</dt><dd>{{ basvuru.email or '-' }}</dd></dl>
+        <h3 style="margin: 20px 0 8px;">Açıklama</h3><p class="mesaj">{{ basvuru.aciklama }}</p>
+    </section>
+    <section class="kart">
+        <h2>Değerlendirme</h2>
+        <form method="POST"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><div class="form-izgara">{{ m.alan(form.durum, True) }}<div class="genis"><button class="dugme">Kaydet</button></div></div></form>
+        <div style="margin-top: 20px;">{{ m.sil_formu(url_for('admin.kayip_esya_sil', basvuru_id=basvuru.basvuru_id), 'Başvuru kalıcı olarak silinecek. Silinsin mi?', 'Başvuruyu sil') }}</div>
+    </section>
+</div>
+{% endblock %}

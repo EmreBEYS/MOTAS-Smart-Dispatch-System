@@ -5,7 +5,7 @@ Durak konumlarını ve hat güzergâhlarını veritabanına aktarır.
     python database/konum_ice_aktar.py --uygula            # MOTAŞ verisini işler
     python database/konum_ice_aktar.py duraklar.csv --uygula   # yalnızca koordinat (CSV/XLSX)
 
-Önce: database/migrate_faz3.sql ve database/motas_verisi_indir.py
+Önce: `flask db upgrade` ve database/motas_verisi_indir.py
 Var olan koordinatlara dokunulmaz (değiştirmek için --uzerine-yaz). Hiçbir hat,
 durak, hat_durak veya sefer kaydı silinmez; yalnızca işlenen hattın yön verisi
 (hat_yonleri / hat_yonu_duraklari) yenilenir.
@@ -15,13 +15,13 @@ import json
 import os
 import sys
 
-KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path[:0] = [KOK, os.path.join(KOK, "database")]
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from psycopg2.extras import Json, execute_values
 
-from konum import KoordinatHatasi, konum_tablosu_oku, koordinat_dogrula, konumlari_yaz
-from migrate_password_hash import baglan
+from motas_app import KOK, create_app
+from motas_app.extensions import db
+from motas_app.services.konum import KoordinatHatasi, konum_tablosu_oku, konumlari_yaz, koordinat_dogrula
 
 
 def kaynak_hat_bul(hat_kodu, hat_adi, kaynak):
@@ -57,7 +57,7 @@ def motas_verisini_isle(cur, veri, uzerine_yaz=False):
     if yeni:
         execute_values(cur, "INSERT INTO duraklar (durak_kodu, durak_adi, latitude, longitude, aktif) VALUES %s",
                        [(k, adlar[k], *konumlar[k], True) for k in yeni])
-    guncellenen, _ = konumlari_yaz(cur, konumlar, uzerine_yaz)
+    guncellenen, _ = konumlari_yaz(db.session, konumlar, uzerine_yaz)
 
     cur.execute("SELECT durak_kodu, durak_id FROM duraklar")
     durak_id = dict(cur.fetchall())
@@ -100,26 +100,23 @@ def main():
     ap.add_argument("--uzerine-yaz", action="store_true", help="dolu koordinatları da değiştir")
     a = ap.parse_args()
 
-    conn = baglan()
-    try:
-        with conn.cursor() as cur:
-            if a.dosya.endswith(".json"):
-                with open(a.dosya, encoding="utf-8") as f:
-                    sonuc = motas_verisini_isle(cur, json.load(f), a.uzerine_yaz)
-            else:
-                konumlar, hatalar = konum_tablosu_oku(a.dosya, a.dosya)
-                n, bilinmeyen = konumlari_yaz(cur, konumlar, a.uzerine_yaz)
-                sonuc = {"koordinatı yazılan durak": n, "bilinmeyen kod": bilinmeyen, "hata": hatalar}
+    with create_app().app_context():
+        cur = db.session.connection().connection.cursor()  # oturumla aynı transaction
+        if a.dosya.endswith(".json"):
+            with open(a.dosya, encoding="utf-8") as f:
+                sonuc = motas_verisini_isle(cur, json.load(f), a.uzerine_yaz)
+        else:
+            konumlar, hatalar = konum_tablosu_oku(a.dosya, a.dosya)
+            n, bilinmeyen = konumlari_yaz(db.session, konumlar, a.uzerine_yaz)
+            sonuc = {"koordinatı yazılan durak": n, "bilinmeyen kod": bilinmeyen, "hata": hatalar}
         for k, v in sonuc.items():
             print(f"{k}: {v if not isinstance(v, list) else f'{len(v)} {v[:40]}'}")
         if a.uygula:
-            conn.commit()
+            db.session.commit()
             print("KAYDEDİLDİ.")
         else:
-            conn.rollback()
+            db.session.rollback()
             print("DENEME: hiçbir şey kaydedilmedi. Kaydetmek için --uygula ekleyin.")
-    finally:
-        conn.close()
 
 
 if __name__ == "__main__":

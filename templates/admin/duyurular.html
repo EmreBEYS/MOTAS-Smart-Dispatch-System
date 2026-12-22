@@ -1,76 +1,12 @@
-{% extends 'admin/base_admin.html' %} {% block title %}Duyurular{% endblock %} {% block content %}
-
-<div class="admin-page-header">
-    <div>
-        <h1>Duyurular</h1>
-        <p>Sistemde yayınlanan duyuruları görüntüleyin ve yönetin.</p>
-    </div>
-
-    <a href="{{ url_for('admin_duyuru_ekle') }}" class="admin-btn primary">
-        <i class="fa-solid fa-plus"></i> Yeni Duyuru Ekle
-    </a>
-</div>
-
-<div class="admin-card">
-    <table class="admin-table">
-        <thead>
-            <tr>
-                <th>ID</th>
-                <th>Medya</th>
-                <th>Başlık</th>
-                <th>Açıklama</th>
-                <th>Durum</th>
-                <th>Tarih</th>
-                <th>İşlem</th>
-            </tr>
-        </thead>
-
-        <tbody>
-            {% for duyuru in duyurular %}
-            <tr>
-                <td>{{ duyuru.duyuru_id }}</td>
-
-                <td>
-                    {% if duyuru.gorsel_yolu %}
-                    <img src="{{ url_for('static', filename=duyuru.gorsel_yolu) }}" class="admin-duyuru-media" alt="{{ duyuru.baslik }}"> {% elif duyuru.video_yolu %}
-                    <video class="admin-duyuru-media" muted>
-                        <source src="{{ url_for('static', filename=duyuru.video_yolu) }}" type="video/mp4">
-                    </video> {% else %}
-                    <span class="media-empty">Yok</span> {% endif %}
-                </td>
-
-                <td>
-                    <strong>{{ duyuru.baslik }}</strong>
-                </td>
-
-                <td>
-                    <span class="table-desc">
-                        {{ duyuru.aciklama[:90] }}
-                        {% if duyuru.aciklama|length > 90 %}...{% endif %}
-                    </span>
-                </td>
-
-                <td>
-                    {% if duyuru.yayin_durumu %}
-                    <span class="status-badge active">Yayında</span> {% else %}
-                    <span class="status-badge passive">Pasif</span> {% endif %}
-                </td>
-
-                <td>{{ duyuru.created_at }}</td>
-
-                <td>
-                    <form method="POST" action="{{ url_for('admin_duyuru_sil', duyuru_id=duyuru.duyuru_id) }}" style="display:inline;margin:0" onsubmit="return confirm('Bu duyuruyu silmek istediğine emin misin?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="admin-btn danger small">Sil</button></form>
-                </td>
-            </tr>
-            {% else %}
-            <tr>
-                <td colspan="7" class="empty-table">
-                    Henüz duyuru eklenmemiş.
-                </td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-</div>
-
+{% extends 'admin/base_admin.html' %}
+{% block title %}Duyurular{% endblock %}
+{% block page_title %}Duyurular{% endblock %}
+{% block islemler %}<a class="dugme" href="{{ url_for('admin.duyuru_ekle') }}">{{ m.ikon('arti') }} Yeni duyuru</a>{% endblock %}
+{% block content %}
+<div class="tablo"><table>
+    <thead><tr><th>Başlık</th><th>Tarih</th><th>Durum</th><th></th></tr></thead>
+    <tbody>{% for d in duyurular %}<tr><td><a href="{{ url_for('admin.duyuru_duzenle', duyuru_id=d.duyuru_id) }}">{{ d.baslik }}</a><br><span class="kucuk soluk">{{ d.aciklama|truncate(90) }}</span></td><td>{{ d.created_at|tarih }}</td><td>{{ m.durum('Yayında' if d.yayin_durumu else 'Pasif') }}</td>
+        <td><div class="islem">{{ m.sil_formu(url_for('admin.duyuru_sil', duyuru_id=d.duyuru_id), 'Duyuru kalıcı olarak silinecek. Silinsin mi?') }}</div></td></tr>
+    {% else %}<tr><td colspan="4">Duyuru yok.</td></tr>{% endfor %}</tbody>
+</table></div>
 {% endblock %}

@@ -1,93 +1,52 @@
+{% import 'makro.html' as m with context %}
 <!DOCTYPE html>
 <html lang="tr">
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Admin Panel{% endblock %}</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Panel{% endblock %} | Yönetim</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/temel.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <script src="{{ url_for('static', filename='js/site.js') }}" defer></script>
     {% block head %}{% endblock %}
 </head>
 
 <body>
-    <div class="admin-layout">
-        <aside class="admin-sidebar">
-            <div>
-                <div class="sidebar-logo">
-                    <a href="{{ url_for('admin_dashboard') }}" style="text-decoration:none;color:inherit;">
-                        <h2>Malatya Ulaşım AŞ</h2>
-                        <p>Yönetim Paneli</p>
-                    </a>
-                </div>
-
-                <nav class="sidebar-menu">
-                    <a href="{{ url_for('admin_dashboard') }}" class="sidebar-link {% if active_page == 'dashboard' %}active{% endif %}">
-                        <i class="fas fa-house"></i><span>Dashboard</span>
-                    </a>
-
-                    <a href="{{ url_for('admin_hatlar') }}" class="sidebar-link {% if active_page == 'hat_yonetimi' %}active{% endif %}">
-                        <i class="fas fa-road"></i><span>Hat Yönetimi</span>
-                    </a>
-
-                    <a href="{{ url_for('admin_duraklar') }}" class="sidebar-link {% if active_page == 'durak_yonetimi' %}active{% endif %}">
-                        <i class="fas fa-location-dot"></i><span>Durak Yönetimi</span>
-                    </a>
-
-                    <a href="{{ url_for('admin_konum_raporu') }}" class="sidebar-link {% if active_page == 'konum_raporu' %}active{% endif %}">
-                        <i class="fas fa-map"></i><span>Konum Raporu</span>
-                    </a>
-
-                    <a href="{{ url_for('admin_araclar') }}" class="sidebar-link {% if active_page == 'otobus_yonetimi' %}active{% endif %}">
-                        <i class="fas fa-bus"></i><span>Otobüs Yönetimi</span>
-                    </a>
-
-                    <a href="{{ url_for('admin_soforler') }}" class="sidebar-link {% if active_page == 'sofor_yonetimi' %}active{% endif %}">
-                        <i class="fas fa-user-tie"></i><span>Şoför Yönetimi</span>
-                    </a>
-
-                    <a href="{{ url_for('admin_seferler') }}" class="sidebar-link {% if active_page == 'seferler' %}active{% endif %}">
-                        <i class="fas fa-clock"></i><span>Seferler</span>
-                    </a>
-
-                    <a href="{{ url_for('admin_duyurular') }}" class="sidebar-link {% if active_page == 'duyurular' %}active{% endif %}">
-                        <i class="fas fa-bullhorn"></i><span>Duyurular</span>
-                    </a>
-
-                    <a href="{{ url_for('admin_kullanicilar') }}" class="sidebar-link {% if active_page == 'kullanicilar' %}active{% endif %}">
-                        <i class="fas fa-users"></i><span>Kullanıcılar</span>
-                    </a>
-
-                    <a href="{{ url_for('admin_sikayet_talep') }}" class="sidebar-link {% if active_page == 'sikayet_talep' %}active{% endif %}">
-                        <i class="fas fa-circle-exclamation"></i><span>Şikayet / Talep</span>
-                    </a>
-                </nav>
+    {% macro bag(rota, anahtar, simge, ad) %}<a href="{{ url_for(rota) }}" {% if active_page == anahtar %}aria-current="page"{% endif %}>{{ m.ikon(simge) }}{{ ad }}</a>{% endmacro %}
+    <div class="panel">
+        <aside class="yan">
+            <div class="yan-baslik">
+                <a href="{{ url_for('admin.dashboard') }}">Smart Dispatch<span>Yönetim paneli</span></a>
+                <button type="button" class="dugme ikincil kucuk menu-dugme" aria-controls="menu" aria-expanded="false" data-menu>{{ m.ikon('menu') }} Menü</button>
             </div>
-
-            <a href="{{ url_for('logout') }}" class="sidebar-link logout-link">
-                <i class="fas fa-right-from-bracket"></i>
-                <span>Çıkış Yap</span>
-            </a>
+            <nav id="menu" aria-label="Yönetim menüsü">
+                {{ bag('admin.dashboard', 'dashboard', 'pano', 'Genel bakış') }}
+                <p>Ulaşım</p>
+                {{ bag('admin.hatlar', 'hat_yonetimi', 'rota', 'Hatlar') }}
+                {{ bag('admin.seferler', 'seferler', 'saat', 'Seferler') }}
+                {{ bag('admin.duraklar', 'durak_yonetimi', 'konum', 'Duraklar') }}
+                {{ bag('admin.konum_raporu', 'konum_raporu', 'harita', 'Konum raporu') }}
+                {{ bag('admin.araclar', 'otobus_yonetimi', 'otobus', 'Araçlar') }}
+                {{ bag('admin.soforler', 'sofor_yonetimi', 'kisi', 'Şoförler') }}
+                <p>Yolcu</p>
+                {{ bag('admin.sikayet_talepler', 'sikayet_talep', 'mesaj', 'Şikâyet ve talepler') }}
+                {{ bag('admin.kayip_esya', 'kayip_esya', 'kutu', 'Kayıp eşya') }}
+                {{ bag('admin.duyurular', 'duyurular', 'duyuru', 'Duyurular') }}
+                {% if kullanici.admin_mi %}
+                <p>Sistem</p>
+                {{ bag('admin.kullanicilar', 'kullanicilar', 'kisiler', 'Kullanıcılar') }}
+                {{ bag('admin.denetim_kayitlari', 'denetim', 'liste', 'Denetim kaydı') }}
+                {% endif %}
+            </nav>
+            <div class="yan-alt">{{ kullanici.name }} {{ kullanici.surname }}<br>{{ kullanici.role.etiket }}<br><a href="{{ url_for('public.home') }}">Siteye dön</a> · <a href="{{ url_for('auth.logout') }}">Çıkış</a></div>
         </aside>
 
-        <div class="admin-main">
-            <header class="admin-topbar">
-                <div class="topbar-left">
-                    <h1>{% block page_title %}Dashboard{% endblock %}</h1>
-                </div>
-
-                <div class="topbar-right">
-                    <div class="admin-user-box">
-                        <i class="fas fa-user-shield"></i>
-                        <span>Hoş geldin, {{ session.get('name', 'Admin') }}</span>
-                    </div>
-                </div>
-            </header>
-
-            <main class="admin-content">
-                {% block content %}{% endblock %}
-            </main>
-        </div>
+        <main class="govde">
+            <div class="govde-ust"><h1>{% block page_title %}{% endblock %}</h1><div class="dugmeler">{% block islemler %}{% endblock %}</div></div>
+            {{ m.bildirimler() }}
+            {% block content %}{% endblock %}
+        </main>
     </div>
 </body>
 

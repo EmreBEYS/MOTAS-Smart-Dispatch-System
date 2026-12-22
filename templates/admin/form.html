@@ -1,0 +1,21 @@
+{% extends 'admin/base_admin.html' %}
+{% block title %}{{ baslik }}{% endblock %}
+{% block page_title %}{{ baslik }}{% endblock %}
+{% block head %}{% if konum_secici %}{% include 'partials/harita_kaynaklari.html' %}{% endif %}{% endblock %}
+{% block content %}
+<section class="kart">
+    <form method="POST" enctype="multipart/form-data"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-izgara">
+            {% for f in form %}{{ m.alan(f, f.type in ('TextAreaField', 'BooleanField') or f.name == 'hat_adi') }}{% endfor %}
+            {% if konum_secici %}
+            <div class="genis">
+                <p class="soluk" style="margin-bottom: 8px;">Haritaya tıkla ya da işaretçiyi sürükle; enlem ve boylam kendiliğinden dolar.</p>
+                <div id="konumHaritasi" class="harita-kutu"></div>
+                <script>konumSecici("konumHaritasi", document.getElementById("latitude"), document.getElementById("longitude"));</script>
+            </div>
+            {% endif %}
+            <div class="genis dugmeler"><button class="dugme">Kaydet</button><a class="dugme ikincil" href="{{ geri }}">Vazgeç</a></div>
+        </div>
+    </form>
+</section>
+{% endblock %}

@@ -1,39 +1,17 @@
-{% extends 'base.html' %} {% block title %}Kayıt Ol{% endblock %} {% block content %}
-<section class="auth-section">
-    <div class="auth-card">
-        <div class="auth-logo-area">
-            <img src="{{ url_for('static', filename='image/logo.png') }}" alt="MOTAŞ Logo" class="auth-logo">
-            <h1>Malatya Ulaşım AŞ</h1>
-            <p>Yeni hesap oluşturarak sisteme kayıt olun.</p>
-        </div>
-
-        <form class="auth-form" method="POST" action="{{ url_for('register') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <div class="form-group">
-                <label for="name">Ad</label>
-                <input type="text" id="name" name="name" placeholder="Adınızı girin" required>
-            </div>
-
-            <div class="form-group">
-                <label for="surname">Soyad</label>
-                <input type="text" id="surname" name="surname" placeholder="Soyadınızı girin" required>
-            </div>
-
-            <div class="form-group">
-                <label for="email">Email</label>
-                <input type="email" id="email" name="email" placeholder="Email adresinizi girin" required>
-            </div>
-
-            <div class="form-group">
-                <label for="password">Şifre</label>
-                <input type="password" id="password" name="password" placeholder="Şifrenizi girin" required>
-            </div>
-
-            <button type="submit" class="btn auth-btn">Kayıt Ol</button>
-
-            <div class="auth-links">
-                <a href="{{ url_for('login') }}">Zaten hesabın var mı? Giriş yap</a>
-            </div>
-        </form>
-    </div>
-</section>
+{% extends 'base.html' %}
+{% block title %}Kayıt ol{% endblock %}
+{% block content %}
+<div class="kap"><section class="kart dar">
+    <h1>Kayıt ol</h1>
+    <p class="soluk" style="margin-top: 8px;">Bu bir öğrenci projesidir; MOTAŞ veya Malatya Kart hesabı açılmaz. Başka yerde kullandığın bir şifreyi yazma.</p>
+    <form method="POST" action="{{ url_for('auth.register') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% if hata %}<div class="bildirim hata" role="alert" style="margin: 0;">{{ hata }}</div>{% endif %}
+        <div class="alan"><label for="name">Ad</label><input id="name" name="name" value="{{ form.get('name', '') }}" autocomplete="given-name" maxlength="100" required></div>
+        <div class="alan"><label for="surname">Soyad</label><input id="surname" name="surname" value="{{ form.get('surname', '') }}" autocomplete="family-name" maxlength="100" required></div>
+        <div class="alan"><label for="email">E-posta</label><input type="email" id="email" name="email" value="{{ form.get('email', '') }}" autocomplete="email" maxlength="150" required></div>
+        <div class="alan"><label for="password">Şifre</label><input type="password" id="password" name="password" autocomplete="new-password" minlength="{{ min_sifre }}" aria-describedby="sifre-not" required><span class="kucuk soluk" id="sifre-not">En az {{ min_sifre }} karakter.</span></div>
+        <button class="dugme">Kayıt ol</button>
+    </form>
+    <p>Hesabın var mı? <a href="{{ url_for('auth.login') }}">Giriş yap</a></p>
+</section></div>
 {% endblock %}

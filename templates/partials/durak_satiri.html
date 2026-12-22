@@ -1,0 +1,8 @@
+<div class="satir-bag">
+    <span class="sira-ikon">{{ m.ikon('konum') }}</span>
+    <div>
+        <strong><a href="{{ url_for('public.durak_detay', durak_id=durak.durak_id) }}">{{ durak.durak_adi|tr_baslik }}</a></strong>
+        <div class="gecen">{% for h in gecen.get(durak.durak_id, [])[:12] %}{{ m.hat_kodu(h, True) }}{% endfor %}{% if gecen.get(durak.durak_id, [])|length > 12 %}<span class="bilgi">+{{ gecen[durak.durak_id]|length - 12 }}</span>{% endif %}</div>
+    </div>
+    <span class="bilgi">{{ durak.durak_kodu }}</span>
+</div>

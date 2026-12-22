@@ -1,71 +1,13 @@
-{% extends 'admin/base_admin.html' %} {% block title %}Kullanıcı Yönetimi{% endblock %} {% block content %}
-
-<div class="admin-page-header">
-    <div>
-        <h1>Kullanıcı Yönetimi</h1>
-        <p>Sisteme kayıtlı kullanıcıları, rollerini ve kayıt tarihlerini görüntüleyin.</p>
-    </div>
-</div>
-
-<div class="admin-table-card">
-    <table class="admin-table">
-        <thead>
-            <tr>
-                <th>ID</th>
-                <th>Ad Soyad</th>
-                <th>E-posta</th>
-                <th>Rol ID</th>
-                <th>Rol</th>
-                <th>Kayıt Tarihi</th>
-            </tr>
-        </thead>
-
-        <tbody>
-            {% for kullanici in kullanicilar %}
-            <tr>
-                <td>#{{ kullanici.user_id }}</td>
-
-                <td>
-                    <strong>{{ kullanici.name or "-" }} {{ kullanici.surname or "" }}</strong>
-                </td>
-
-                <td>
-                    {{ kullanici.email or "-" }}
-                </td>
-
-                <td>
-                    {{ kullanici.role_id or "-" }}
-                </td>
-
-                <td>
-                    {% if kullanici.role_name %}
-                    <span class="type-badge">
-                            {{ kullanici.role_name }}
-                        </span> {% elif kullanici.role_id == 1 %}
-                    <span class="type-badge type-admin">
-                            admin
-                        </span> {% elif kullanici.role_id == 2 %}
-                    <span class="type-badge">
-                            user
-                        </span> {% else %}
-                    <span class="type-badge">
-                            Kullanıcı
-                        </span> {% endif %}
-                </td>
-
-                <td>
-                    {% if kullanici.created_at %} {{ kullanici.created_at.strftime("%d.%m.%Y %H:%M") }} {% else %} - {% endif %}
-                </td>
-            </tr>
-            {% else %}
-            <tr>
-                <td colspan="6" class="empty-table">
-                    Kayıtlı kullanıcı bulunamadı.
-                </td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-</div>
-
+{% extends 'admin/base_admin.html' %}
+{% block title %}Kullanıcılar{% endblock %}
+{% block page_title %}Kullanıcılar{% endblock %}
+{% block content %}
+<p class="soluk" style="margin-bottom: 14px;">Operatör; hat, durak, sefer, araç, duyuru ve başvuruları yönetir. Kullanıcı rolleri ve denetim kaydı yalnızca yöneticiye açıktır.</p>
+<div class="tablo"><table>
+    <thead><tr><th>Ad soyad</th><th>E-posta</th><th>Kayıt</th><th>Rol</th></tr></thead>
+    <tbody>{% for k in kullanicilar %}<tr><td>{{ k.name }} {{ k.surname }}</td><td>{{ k.email }}</td><td>{{ k.created_at|tarih }}</td>
+        <td>{% if k.user_id == kullanici.user_id %}<span class="rozet">{{ k.role.etiket }}</span> <span class="kucuk soluk">(sen)</span>{% else %}
+            <form class="dugmeler" method="POST" action="{{ url_for('admin.kullanici_rol', user_id=k.user_id) }}" data-onay="{{ k.email }} hesabının rolü değiştirilsin mi?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <select class="girdi" style="width: auto;" name="role_id" aria-label="{{ k.email }} rolü">{% for r in roller %}<option value="{{ r.role_id }}" {{ 'selected' if r.role_id == k.role_id }}>{{ r.etiket }}</option>{% endfor %}</select><button class="dugme ikincil kucuk">Değiştir</button></form>{% endif %}</td></tr>{% endfor %}</tbody>
+</table></div>
 {% endblock %}

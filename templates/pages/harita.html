@@ -1,22 +1,17 @@
-{% extends 'base.html' %} {% block title %}Durak Haritası{% endblock %}
+{% extends 'base.html' %}
+{% block title %}Durak haritası{% endblock %}
 {% block head %}{% include 'partials/harita_kaynaklari.html' %}{% endblock %}
 {% block content %}
-
-<section class="harita-section">
-    <div class="harita-ust">
-        <div>
-            <h1>Durak Haritası</h1>
-            <p id="haritaDurum" role="status">Duraklar yükleniyor…</p>
-        </div>
-        <button type="button" id="yakinBtn" class="btn harita-btn">📍 Yakınımdaki Duraklar</button>
+<div class="kap bolum" style="padding-top: 22px;">
+    <div class="bolum-baslik">
+        <div><h1>Durak haritası</h1><p id="haritaDurum" class="soluk" role="status">Duraklar yükleniyor…</p></div>
+        <button type="button" id="yakinBtn" class="dugme turuncu">{{ m.ikon('nisan') }} Yakınımdaki duraklar</button>
     </div>
-
     <div class="harita-govde">
         <div id="durakHaritasi" class="harita-kutu buyuk"></div>
         <ol id="yakinListe" class="yakin-liste" hidden></ol>
     </div>
-</section>
-
+</div>
 <script>
     const harita = haritaKur("durakHaritasi");
     const durum = document.getElementById("haritaDurum");
@@ -24,7 +19,7 @@
     const yakinListe = document.getElementById("yakinListe");
     const yakinKatman = L.layerGroup().addTo(harita);
 
-    fetch("{{ url_for('harita_duraklari') }}")
+    fetch("{{ url_for('api.duraklar') }}")
         .then(r => r.ok ? r.json() : Promise.reject())
         .then(duraklar => {
             duraklar.forEach(([id, ad, lat, lon]) =>
@@ -38,7 +33,7 @@
     }
 
     async function yakinlariGetir(lat, lon) {
-        const yanit = await fetch("{{ url_for('yakin_duraklar') }}", {
+        const yanit = await fetch("{{ url_for('api.yakin_duraklar') }}", {
             method: "POST",
             headers: { "Content-Type": "application/json", "X-CSRFToken": {{ csrf_token()|tojson }} },
             body: JSON.stringify({ lat, lon })
@@ -51,7 +46,7 @@
         L.marker([lat, lon]).bindPopup("Konumunuz").addTo(yakinKatman);
         veri.forEach(d => {
             const hatlar = d.hatlar.length ? "Hatlar: " + d.hatlar.join(", ") : "Geçen hat kaydı yok";
-            const nokta = durakNoktasi(d.lat, d.lon, "#dc2626", 8)
+            const nokta = durakNoktasi(d.lat, d.lon, "#c2410c", 8)
                 .bindPopup(() => durakBalonu(d.id, d.ad, [mesafeYaz(d.mesafe), hatlar])).addTo(yakinKatman);
             const satir = document.createElement("li");
             const dugme = document.createElement("button");
@@ -74,7 +69,7 @@
         durum.textContent = "Size en yakın " + veri.length + " durak listelendi (kuş uçuşu mesafe).";
     }
 
-    yakinBtn.addEventListener("click", () => {
+    function yakinlariBul() {
         if (!navigator.geolocation) {
             durum.textContent = "Tarayıcınız konum paylaşımını desteklemiyor.";
             return;
@@ -91,7 +86,9 @@
             },
             { enableHighAccuracy: true, timeout: 10000 }
         );
-    });
+    }
+    yakinBtn.addEventListener("click", yakinlariBul);
+    // Ana sayfadaki "Yakınımdaki duraklar" bağlantısıyla gelindiyse hemen sor
+    if (new URLSearchParams(location.search).has("yakin")) yakinlariBul();
 </script>
-
 {% endblock %}

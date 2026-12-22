@@ -62,12 +62,17 @@ Açık kalanlar (Admin → Konum Raporu'ndan izlenir):
 ## Faz 4 – Mimari Düzenleme (Hafta 3–5) 🟡
 | # | İş | Öncelik | Durum |
 |---|----|---------|-------|
-| 4.1 | `app.py` → app factory + blueprint (`public`, `auth`, `admin`, `api`) | 🟡 | ⬜ |
-| 4.2 | SQLAlchemy modelleri + Flask-Migrate (README ile kodu uyumlu hâle getir) | 🟡 | ⬜ |
-| 4.3 | Servis katmanı: `route_planner`, `ai_assistant`, `export` | 🟡 | ⬜ |
-| 4.4 | Bağlantı havuzu, merkezi hata sayfaları (404/500) | 🟡 | ⬜ |
-| 4.5 | `roles` tablosu, admin işlemleri için audit log | 🟢 | ⬜ |
-| 4.6 | Dockerfile + docker-compose (app + PostgreSQL) | 🟡 | ⬜ |
+| 4.1 | `app.py` → app factory + blueprint (`public`, `auth`, `admin`, `api`) | 🟡 | ✅ |
+| 4.2 | SQLAlchemy modelleri + Flask-Migrate (README ile kodu uyumlu hâle getir) | 🟡 | ✅ |
+| 4.3 | Servis katmanı: `route_planner`, `ai_assistant`, `export` | 🟡 | ✅ |
+| 4.4 | Bağlantı havuzu, merkezi hata sayfaları (404/500) | 🟡 | ✅ |
+| 4.5 | `roles` tablosu, admin işlemleri için audit log | 🟢 | ✅ |
+| 4.6 | Dockerfile + docker-compose (app + PostgreSQL) | 🟡 | ✅ |
+
+**Sonuç (22.12.2026):** `app.py` 3.376 satırdan fabrika + 4 blueprint + servis katmanına bölündü; şema artık migrasyonlarla yönetiliyor.
+Arayüz de yenilendi: yön kontrollü direkt rota, sıradaki kalkışlar, Türkçe karakter duyarsız arama, gerçek sayılarla gösterge paneli, kayıp eşya yönetimi.
+- Direkt rota (5.1) ve AI'nin yalnızca aktarma önerisi için kullanılması (5.4) kısmen hazır; aktarmalı rota Faz 5'te.
+- Docker imajı bu ortamda derlenip denenemedi (Docker kurulu değil).
 
 ---
 

@@ -1,65 +1,12 @@
-{% extends 'admin/base_admin.html' %} {% block title %}Otobüs Yönetimi{% endblock %} {% block page_title %}Otobüs Yönetimi{% endblock %} {% block content %}
-
-<div class="page-card">
-    <h2>Otobüs Listesi</h2>
-    <p>Sistemde kayıtlı araçları buradan görüntüleyebilir, düzenleyebilir, silebilir ve Excel'e aktarabilirsin.</p>
-
-    <div class="toolbar">
-        <a href="{{ url_for('admin_arac_ekle') }}" class="btn btn-primary">+ Yeni Araç Ekle</a>
-        <a href="{{ url_for('admin_araclar_excel') }}" class="btn btn-light">Excel Dışa Aktar</a>
-    </div>
-
-    <div class="toolbar">
-        <input type="text" class="search-input" placeholder="Plaka, marka veya model ile ara...">
-    </div>
-
-    <div class="table-wrapper">
-        <table>
-            <thead>
-                <tr>
-                    <th>ID</th>
-                    <th>Plaka</th>
-                    <th>Marka</th>
-                    <th>Model</th>
-                    <th>Kapasite</th>
-                    <th>Kilometre</th>
-                    <th>Yoğunluk</th>
-                    <th>Durum</th>
-                    <th>İşlem</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% if araclar %} {% for arac in araclar %}
-                <tr>
-                    <td>{{ arac.otobus_id }}</td>
-                    <td>{{ arac.plaka }}</td>
-                    <td>{{ arac.marka }}</td>
-                    <td>{{ arac.model }}</td>
-                    <td>{{ arac.kapasite }}</td>
-                    <td>{{ arac.kilometre }} km</td>
-                    <td>{{ arac.yogunluk }}</td>
-                    <td>
-                        {% if arac.durum == 'Seferde' %}
-                        <span class="status status-active">{{ arac.durum }}</span> {% elif arac.durum == 'Bakımda' %}
-                        <span class="status status-passive">{{ arac.durum }}</span> {% else %}
-                        <span class="status">{{ arac.durum }}</span> {% endif %}
-                    </td>
-                    <td>
-                        <a href="{{ url_for('admin_arac_detay', otobus_id=arac.otobus_id) }}" style="text-decoration:none; color:#111; font-weight:600;">Detay</a> |
-                        <a href="{{ url_for('admin_arac_duzenle', otobus_id=arac.otobus_id) }}" style="text-decoration:none; color:#111; font-weight:600;">Düzenle</a> |
-                        <form method="POST" action="{{ url_for('admin_arac_sil', otobus_id=arac.otobus_id) }}" style="display:inline;margin:0" onsubmit="return confirm('Bu aracı silmek istediğine emin misin?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" style="background:none;border:none;padding:0;cursor:pointer;font:inherit;text-decoration:none; color:#c0392b; font-weight:600;">Sil</button></form>
-                    </td>
-                </tr>
-                {% endfor %} {% else %}
-                <tr>
-                    <td colspan="9" style="text-align:center; padding:24px;">
-                        Henüz kayıtlı araç bulunmuyor.
-                    </td>
-                </tr>
-                {% endif %}
-            </tbody>
-        </table>
-    </div>
-</div>
-
+{% extends 'admin/base_admin.html' %}
+{% block title %}Araçlar{% endblock %}
+{% block page_title %}Araçlar{% endblock %}
+{% block islemler %}<a class="dugme ikincil" href="{{ url_for('admin.araclar_excel') }}">{{ m.ikon('indir') }} Excel</a><a class="dugme" href="{{ url_for('admin.arac_ekle') }}">{{ m.ikon('arti') }} Yeni araç</a>{% endblock %}
+{% block content %}
+<div class="tablo"><table>
+    <thead><tr><th>Plaka</th><th>Model</th><th class="sayi">Kapasite</th><th class="sayi">Kilometre</th><th>Yoğunluk</th><th>Durum</th><th></th></tr></thead>
+    <tbody>{% for a in araclar %}<tr><td><a href="{{ url_for('admin.arac_detay', otobus_id=a.otobus_id) }}">{{ a.plaka }}</a></td><td>{{ a.marka or '' }} {{ a.model or '' }}</td><td class="sayi">{{ a.kapasite or '-' }}</td><td class="sayi">{{ a.kilometre|binlik }}</td><td>{{ a.yogunluk or '-' }}</td><td>{{ m.durum(a.durum) }}</td>
+        <td><div class="islem"><a class="dugme ikincil kucuk" href="{{ url_for('admin.arac_duzenle', otobus_id=a.otobus_id) }}">Düzenle</a></div></td></tr>
+    {% else %}<tr><td colspan="7">Kayıtlı araç yok.</td></tr>{% endfor %}</tbody>
+</table></div>
 {% endblock %}

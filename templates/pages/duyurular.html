@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block title %}Duyurular{% endblock %}
+{% block ust %}{% with baslik = 'Duyurular', aciklama = 'Güzergâh, saat değişiklikleri ve genel bilgilendirmeler.' %}{% include 'partials/sayfa_ust.html' %}{% endwith %}{% endblock %}
+{% block content %}
+<div class="kap bolum">
+    {% if sayfa.items %}
+    <div class="izgara">{% for duyuru in sayfa.items %}{% include 'partials/duyuru_karti.html' %}{% endfor %}</div>
+    {{ m.sayfalama('public.duyurular', sayfa.page, sayfa.pages) }}
+    {% else %}
+    <div class="bos">Yayında duyuru yok.</div>
+    {% endif %}
+</div>
+{% endblock %}

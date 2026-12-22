@@ -1,73 +1,38 @@
-{% extends 'admin/base_admin.html' %} {% block title %}Dashboard{% endblock %} {% block page_title %}Dashboard{% endblock %} {% block content %}
-
-<section class="dashboard-cards">
-    <div class="stat-card">
-        <div class="stat-card-top">
-            <h3>Aktif H Plaka Araç</h3>
-            <i class="fas fa-bus"></i>
-        </div>
-        <div class="stat-number">240</div>
-        <p class="stat-text">Sistemde aktif H plaka araç sayısı</p>
-    </div>
-
-    <div class="stat-card">
-        <div class="stat-card-top">
-            <h3>Aktif Trambüs</h3>
-            <i class="fas fa-train-tram"></i>
-        </div>
-        <div class="stat-number">30</div>
-        <p class="stat-text">Aktif çalışan trambüs sayısı</p>
-    </div>
-
-    <div class="stat-card">
-        <div class="stat-card-top">
-            <h3>Belediye Araçları</h3>
-            <i class="fas fa-building"></i>
-        </div>
-        <div class="stat-number">350</div>
-        <p class="stat-text">Belediyeye bağlı toplam araç sayısı</p>
-    </div>
-
-    <div class="stat-card">
-        <div class="stat-card-top">
-            <h3>Kullanıcı Sayısı</h3>
-            <i class="fas fa-users"></i>
-        </div>
-        <div class="stat-number">100</div>
-        <p class="stat-text">Sisteme kayıtlı kullanıcı sayısı</p>
-    </div>
-</section>
-
-<section class="dashboard-bottom">
-    <div class="panel-box">
-        <h2>Yolcu Durum Diyagramı</h2>
-
-        <div class="yolcu-list">
-            <div class="yolcu-item">
-                <strong>7</strong>
-                <span>Yoğun Hatlar</span>
-            </div>
-
-            <div class="yolcu-item">
-                <strong>11</strong>
-                <span>Orta Yoğunluk</span>
-            </div>
-
-            <div class="yolcu-item">
-                <strong>5</strong>
-                <span>Düşük Yoğunluk</span>
-            </div>
-        </div>
-    </div>
-
-    <div class="panel-box">
-        <h2>Günlük Yolcu Grafiği</h2>
-        <div class="chart-placeholder">
-            Günlük yolcu grafiği burada gösterilecek
-            <br>
-            <small>(Şimdilik örnek alan)</small>
-        </div>
-    </div>
-</section>
-
+{% extends 'admin/base_admin.html' %}
+{% block title %}Genel bakış{% endblock %}
+{% block page_title %}Genel bakış{% endblock %}
+{% block content %}
+<div class="ozet">
+    <a href="{{ url_for('admin.sikayet_talepler', durum='Beklemede') }}" {% if sayilar.basvuru %}class="dikkat"{% endif %}><b>{{ sayilar.basvuru }}</b>bekleyen başvuru</a>
+    <a href="{{ url_for('admin.kayip_esya', durum='Beklemede') }}" {% if sayilar.kayip %}class="dikkat"{% endif %}><b>{{ sayilar.kayip }}</b>bekleyen kayıp eşya</a>
+    <a href="{{ url_for('admin.seferler') }}"><b>{{ sayilar.sefer|binlik }}</b>bugünkü sefer ({{ gun }})</a>
+    <a href="{{ url_for('admin.hatlar') }}"><b>{{ sayilar.hat|binlik }}</b>aktif hat</a>
+    <a href="{{ url_for('admin.duraklar') }}"><b>{{ sayilar.durak|binlik }}</b>aktif durak</a>
+    <a href="{{ url_for('admin.konum_raporu') }}"><b>{{ sayilar.konumsuz }}</b>konumsuz durak</a>
+    <a href="{{ url_for('admin.araclar') }}"><b>{{ sayilar.arac }}</b>araç</a>
+    <div><b>{{ sayilar.kullanici }}</b>kayıtlı kullanıcı</div>
+</div>
+<div class="iki">
+    <section class="kart">
+        <h2>En uzun bekleyen başvurular</h2>
+        {% if basvurular or kayiplar %}
+        <div class="tablo"><table><tbody>
+            {% for b in basvurular %}<tr><td><a href="{{ url_for('admin.sikayet_talep_detay', basvuru_id=b.id) }}">{{ b.konu }}</a><br><span class="kucuk soluk">{{ b.basvuru_turu }}</span></td><td class="soluk">{{ b.created_at|tarih }}</td></tr>{% endfor %}
+            {% for b in kayiplar %}<tr><td><a href="{{ url_for('admin.kayip_esya_detay', basvuru_id=b.basvuru_id) }}">{{ b.esya_turu }}</a><br><span class="kucuk soluk">Kayıp eşya formu</span></td><td class="soluk">{{ b.created_at|tarih }}</td></tr>{% endfor %}
+        </tbody></table></div>
+        {% else %}<p class="soluk">Bekleyen başvuru yok.</p>{% endif %}
+    </section>
+    <section class="kart">
+        <h2>Araç durumu</h2>
+        {% if arac_durumlari %}<dl class="bilgiler">{% for d, n in arac_durumlari.items() %}<dt>{{ m.durum(d) }}</dt><dd>{{ n }} araç</dd>{% endfor %}</dl>{% else %}<p class="soluk">Kayıtlı araç yok.</p>{% endif %}
+    </section>
+    {% if kullanici.admin_mi %}
+    <section class="kart">
+        <h2>Son işlemler</h2>
+        {% if kayitlar %}<div class="tablo"><table><tbody>
+            {% for k in kayitlar %}<tr><td>{{ k.ISLEMLER.get(k.islem, k.islem) }}: {{ k.varlik_adi or k.varlik }}<br><span class="kucuk soluk">{{ k.user_email }}</span></td><td class="soluk">{{ k.created_at|tarih(True) }}</td></tr>{% endfor %}
+        </tbody></table></div>{% else %}<p class="soluk">Henüz kayıt yok. Panelde yapılan değişiklikler burada görünür.</p>{% endif %}
+    </section>
+    {% endif %}
+</div>
 {% endblock %}

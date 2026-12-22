@@ -1,39 +1,21 @@
-{% extends 'admin/base_admin.html' %} {% block title %}Hat Yönetimi{% endblock %} {% block page_title %}Hat Yönetimi{% endblock %} {% block content %}
-<div class="page-content">
-    <div class="page-header">
-        <h1>Hat Yönetimi</h1>
-        <a href="{{ url_for('admin_hat_ekle') }}" class="btn btn-primary">+ Yeni Hat Ekle</a>
-    </div>
-
-    <div class="table-card">
-        <table class="custom-table">
-            <thead>
-                <tr>
-                    <th>ID</th>
-                    <th>Hat Kodu</th>
-                    <th>Hat Adı</th>
-                    <th>Durum</th>
-                    <th>İşlemler</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for hat in hatlar %}
-                <tr>
-                    <td>{{ hat.hat_id }}</td>
-                    <td>{{ hat.hat_kodu }}</td>
-                    <td>{{ hat.hat_adi }}</td>
-                    <td>
-                        {% if hat.aktif %} Aktif {% else %} Pasif {% endif %}
-                    </td>
-                    <td>
-                        <a href="{{ url_for('admin_hat_detay', hat_id=hat.hat_id) }}">Detay</a>
-                        <a href="{{ url_for('admin_hat_duzenle', hat_id=hat.hat_id) }}">Düzenle</a>
-                        <form method="POST" action="{{ url_for('admin_hat_sil', hat_id=hat.hat_id) }}" style="display:inline;margin:0" onsubmit="return confirm('Bu hattı silmek istediğine emin misin?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" style="background:none;border:none;padding:0;cursor:pointer;font:inherit;color:#c0392b;">Sil</button></form>
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
-</div>
+{% extends 'admin/base_admin.html' %}
+{% block title %}Hatlar{% endblock %}
+{% block page_title %}Hatlar{% endblock %}
+{% block islemler %}<a class="dugme" href="{{ url_for('admin.hat_ekle') }}">{{ m.ikon('arti') }} Yeni hat</a>{% endblock %}
+{% block content %}
+<div class="suzgec" data-suz="#liste"><input class="girdi" type="search" placeholder="Hat kodu veya adı" aria-label="Hatlarda ara"><span class="soluk" role="status" data-sayac></span></div>
+<div class="tablo"><table>
+    <thead><tr><th>Kod</th><th>Güzergâh</th><th class="sayi">Durak</th><th class="sayi">Sefer</th><th>Durum</th><th></th></tr></thead>
+    <tbody id="liste">
+        {% for h in hatlar %}
+        <tr data-ara="{{ h.hat_kodu }} {{ h.hat_adi }}">
+            <td><span class="hat-kodu mini">{{ h.hat_kodu }}</span></td>
+            <td><a href="{{ url_for('admin.hat_detay', hat_id=h.hat_id) }}">{{ h.hat_adi|guzergah_adi }}</a></td>
+            <td class="sayi">{{ duraklar.get(h.hat_id, 0) }}</td><td class="sayi">{{ seferler.get(h.hat_id, 0) }}</td>
+            <td>{{ m.durum('Aktif' if h.aktif else 'Pasif') }}</td>
+            <td><div class="islem"><a class="dugme ikincil kucuk" href="{{ url_for('admin.hat_duzenle', hat_id=h.hat_id) }}">Düzenle</a></div></td>
+        </tr>
+        {% else %}<tr><td colspan="6">Kayıtlı hat yok.</td></tr>{% endfor %}
+    </tbody>
+</table></div>
 {% endblock %}
