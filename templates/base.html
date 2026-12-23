@@ -12,6 +12,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>{% block title %}Malatya Akıllı Ulaşım{% endblock %} | MOTAŞ Smart Dispatch</title>
     <meta name="description" content="{% block aciklama %}Malatya otobüs hatları, durakları, hareket saatleri ve yol tarifi.{% endblock %}">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="theme-color" content="#002c4d">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/temel.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/site.css') }}">

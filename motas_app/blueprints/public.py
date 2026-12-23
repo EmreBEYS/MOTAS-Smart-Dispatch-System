@@ -1,8 +1,11 @@
+from datetime import datetime, timedelta
+
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from sqlalchemy import func, select, text
 
 from ..extensions import db, limiter
 from ..forms import BasvuruForm, KayipEsyaForm
+from ..metin import tr_baslik, yer_temizle
 from ..models import BASVURU_TURLERI, GUN_TIPLERI, YONLER, Durak, Duyuru, Hat, KayipEsya, Sefer, SikayetTalep
 from ..services import ai_assistant, route_planner, ulasim
 
@@ -10,8 +13,21 @@ bp = Blueprint("public", __name__)
 SAYFA_BOYU = 40
 
 
-def _yer(kaynak, alan):
-    return (kaynak.get(alan) or "").strip()[:ai_assistant.MAX_YER_UZUNLUGU]
+def _rota_istegi(kaynak):
+    """Formdan (nereden, nereye, an, siralama, hata) okur; tüm girdiler burada sınırlanır."""
+    nereden, nereye = (yer_temizle(kaynak.get(a)) for a in ("nereden", "nereye"))
+    siralama = kaynak.get("sirala", "hizli")
+    if siralama not in route_planner.SIRALAMALAR:
+        siralama = "hizli"
+    simdi = an = ulasim.simdi()
+    if zaman := (kaynak.get("zaman") or "").strip()[:16]:
+        try:
+            an = datetime.strptime(zaman, "%Y-%m-%dT%H:%M").replace(tzinfo=ulasim.SAAT_DILIMI)
+        except ValueError:
+            return nereden, nereye, None, siralama, "Kalkış zamanı anlaşılamadı."
+        if not simdi - timedelta(days=1) <= an <= simdi + timedelta(days=60):
+            return nereden, nereye, None, siralama, "Kalkış zamanı bugünden en çok 60 gün sonrası olabilir."
+    return nereden, nereye, an, siralama, None
 
 
 def _sayfa_no():
@@ -35,27 +51,42 @@ def home():
         duyurular=db.session.scalars(_duyurular().limit(4)).all())
 
 
+def _harita_verisi(secenekler):
+    return [[{"tur": b.tur, "kod": b.desen.hat_kodu if b.desen else None,
+              "bas": tr_baslik(b.bas.ad), "bit": tr_baslik(b.bit.ad),
+              "cizgi": [[round(x, 5), round(y, 5)] for x, y in b.cizgi]} for b in s.bacaklar] for s in secenekler]
+
+
+def _rota_sayfasi(nereden, nereye, an, siralama, hata, zaman, sonuc, **ek):
+    return render_template(
+        "pages/nasil_giderim.html", nereden=nereden, nereye=nereye, siralama=siralama, hata=hata, zaman=zaman, an=an,
+        siralamalar=route_planner.SIRALAMALAR, sonuc=sonuc, ai_var=ai_assistant.kullanilabilir(),
+        harita_verisi=_harita_verisi(sonuc.secenekler) if sonuc else [], **ek), 400 if hata else 200
+
+
 @bp.get("/nasil-giderim")
 @limiter.limit("30 per minute")
 def nasil_giderim():
-    nereden, nereye = _yer(request.args, "nereden"), _yer(request.args, "nereye")
-    sonuc = None
-    if nereden and nereye:
-        rotalar, binis_var, inis_var = route_planner.direkt_rotalar(nereden, nereye)
-        sonuc = {"rotalar": rotalar, "binis_var": binis_var, "inis_var": inis_var}
-    return render_template("pages/nasil_giderim.html", nereden=nereden, nereye=nereye, sonuc=sonuc,
-                           ai_var=ai_assistant.kullanilabilir())
+    nereden, nereye, an, siralama, hata = _rota_istegi(request.args)
+    if not hata and (request.args.get("nereden") or request.args.get("nereye")) and not (nereden and nereye):
+        hata = "Kalkış ve varış için durak adı yazın."
+    sonuc = route_planner.rota_bul(nereden, nereye, an, siralama) if nereden and nereye and not hata else None
+    return _rota_sayfasi(nereden, nereye, an, siralama, hata, "" if hata else request.args.get("zaman", ""), sonuc)
 
 
 @bp.post("/ai-yol-tarifi")
 @limiter.limit("10 per minute")
 def ai_yol_tarifi():
-    nereden, nereye = _yer(request.form, "nereden"), _yer(request.form, "nereye")
-    if not nereden or not nereye:
-        flash("Lütfen kalkış ve varış noktalarını doldurun.", "warning")
+    """Seçilen yolculuğu anlatır. Yolculuk istemciden alınmaz, burada yeniden hesaplanır."""
+    nereden, nereye, an, siralama, hata = _rota_istegi(request.form)
+    no = request.form.get("no", type=int)
+    sonuc = route_planner.rota_bul(nereden, nereye, an, siralama) if nereden and nereye and not hata else None
+    if sonuc is None or no is None or not 0 <= no < len(sonuc.secenekler):
+        flash("Yolculuk bulunamadı; lütfen yeniden arayın.", "warning")
         return redirect(url_for("public.nasil_giderim"))
-    return render_template("pages/nasil_giderim.html", nereden=nereden, nereye=nereye, sonuc=None, ai_istendi=True,
-                           ai_cevap=ai_assistant.oneri_al(nereden, nereye), ai_var=False)
+    metin, yapay_zeka = ai_assistant.anlat(sonuc.secenekler[no])
+    return _rota_sayfasi(nereden, nereye, an, siralama, None, request.form.get("zaman", ""), sonuc,
+                         anlatim={"no": no, "metin": metin, "yapay_zeka": yapay_zeka})
 
 
 @bp.get("/ara")

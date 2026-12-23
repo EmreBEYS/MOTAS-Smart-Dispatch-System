@@ -1,64 +1,106 @@
 {% extends 'base.html' %}
 {% block title %}{% if nereden and nereye %}{{ nereden }} → {{ nereye }}{% else %}Nasıl giderim{% endif %}{% endblock %}
-{% block ust %}{% with baslik = 'Nasıl giderim?', aciklama = 'Aktarmasız gidebileceğin hatları ve sıradaki kalkışları bul.' %}{% include 'partials/sayfa_ust.html' %}{% endwith %}{% endblock %}
+{% block head %}{% if harita_verisi %}{% include 'partials/harita_kaynaklari.html' %}{% endif %}{% endblock %}
+{% block ust %}{% with baslik = 'Nasıl giderim?', aciklama = 'Aktarmalı ve aktarmasız yolculukları, yürüme mesafesini ve kalkış saatlerini gör.' %}{% include 'partials/sayfa_ust.html' %}{% endwith %}{% endblock %}
 {% block content %}
 <div class="kap bolum">
     {{ m.bildirimler() }}
-    <div class="kart" style="margin-bottom: 22px;">{{ m.rota_formu(nereden, nereye) }}</div>
+    {% if hata %}<div class="bildirim hata" role="alert">{{ hata }}</div>{% endif %}
+    <div class="kart" style="margin-bottom: 22px;">{{ m.rota_formu(nereden, nereye, zaman, siralama) }}</div>
 
-    {% if ai_istendi %}
-    <section class="kart rota">
-        <h2>Yapay zekâ önerisi</h2>
-        {% if ai_cevap %}
-        <div>{{ ai_cevap|ai_metin }}</div>
-        <p class="kucuk soluk">Bu metin yapay zekâ tarafından üretildi ve hatalı olabilir. Hat sayfasından doğrula.</p>
-        {% else %}
-        <p>Öneri şu anda alınamıyor. Hat listesinden veya haritadan bakabilirsin.</p>
-        <div class="dugmeler"><a class="dugme" href="{{ url_for('public.hatlar') }}">Hatlara bak</a><a class="dugme ikincil" href="{{ url_for('public.harita') }}">Haritayı aç</a></div>
-        {% endif %}
-    </section>
-    {% elif sonuc and sonuc.rotalar %}
-    <div class="bolum-baslik"><h2>Aktarmasız {{ sonuc.rotalar|length }} seçenek</h2></div>
-    <div class="liste">
-        {% for r in sonuc.rotalar %}
-        <article class="kart rota">
-            <div class="rota-ust">
-                {{ m.hat_kodu(r.hat) }}
-                <h3>{{ r.hat.hat_adi|guzergah_adi }}</h3>
-                {% if r.yon %}<span class="rozet">{{ r.yon }} yönü</span>{% endif %}
-            </div>
-            <div class="rota-adim">
-                <span><strong>Bin:</strong> <a href="{{ url_for('public.durak_detay', durak_id=r.binis.durak_id) }}">{{ r.binis.durak_adi|tr_baslik }}</a></span>
-                <span class="soluk kucuk">{{ r.durak_sayisi }} durak</span>
-                <span><strong>İn:</strong> <a href="{{ url_for('public.durak_detay', durak_id=r.inis.durak_id) }}">{{ r.inis.durak_adi|tr_baslik }}</a></span>
-            </div>
-            {% if not r.yon_kesin %}
-            <p class="kucuk soluk">Bu hattın yön bilgisi eksik; doğru yöne bindiğini şoföre sor.</p>
-            {% elif r.kalkislar %}
-            <p>{{ m.ikon('saat') }} İlk duraktan sıradaki kalkış: <strong>{{ r.kalkislar[0][0].strftime('%H:%M') }}</strong> <span class="soluk">({{ m.sure(r.kalkislar[0][1]) }})</span></p>
-            {% else %}
-            <p class="soluk">{{ m.ikon('saat') }} Bugün için kalan sefer görünmüyor.</p>
-            {% endif %}
-        </article>
-        {% endfor %}
+    {% macro secim(e, alan) %}
+    <div class="cipler" style="justify-content: center;">
+        {% for ad in e.adlar %}<a class="cip" href="{{ url_for('public.nasil_giderim', nereden=ad if alan == 'nereden' else nereden, nereye=ad if alan == 'nereye' else nereye, zaman=zaman or none, sirala=siralama) }}">{{ ad }}</a>{% endfor %}
     </div>
-    {% elif sonuc %}
+    {% endmacro %}
+
+    {% if sonuc and sonuc.sorun %}
+    {% set e = sonuc.sorun %}
     <div class="bos">
-        {% if not sonuc.binis_var or not sonuc.inis_var %}
-        <h2>“{{ nereden if not sonuc.binis_var else nereye }}” adında durak bulunamadı</h2>
-        <p>Yazarken çıkan önerilerden birini seçmeyi dene ya da haritadan en yakın durağa bak.</p>
+        {% if e.adlar %}
+        <h2>“{{ e.metin }}” ile hangisini kastediyorsun?</h2>
+        {{ secim(e, 'nereden' if e is sameas sonuc.nereden else 'nereye') }}
+        <p>Listede yoksa adı biraz daha açık yaz.</p>
         {% else %}
-        <h2>Aktarmasız hat bulunamadı</h2>
-        <p>Bu iki nokta arasında tek hatla gidilemiyor. Yakındaki başka bir durakla dene.</p>
+        <h2>“{{ e.metin }}” adında durak bulunamadı</h2>
+        <p>Yazarken çıkan önerilerden birini seç ya da <a href="{{ url_for('public.harita') }}">haritadan</a> en yakın durağa bak.</p>
         {% endif %}
-        <div class="dugmeler" style="justify-content: center;">
-            <a class="dugme ikincil" href="{{ url_for('public.harita') }}">{{ m.ikon('harita') }} Haritayı aç</a>
-            {% if ai_var and sonuc.binis_var and sonuc.inis_var %}
-            <form method="POST" action="{{ url_for('public.ai_yol_tarifi') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <input type="hidden" name="nereden" value="{{ nereden }}"><input type="hidden" name="nereye" value="{{ nereye }}">
-                <button class="dugme">Yapay zekâdan aktarma önerisi al</button>
-            </form>
+    </div>
+
+    {% elif sonuc and not sonuc.secenekler %}
+    <div class="bos">
+        {% if sonuc.ayni_yer %}
+        <h2>Kalkış ve varış aynı yer</h2><p>Farklı bir varış durağı yaz.</p>
+        {% elif sonuc.hatsiz %}
+        <h2>“{{ sonuc.hatsiz[0].metin }}” güncel güzergâhlarda yok</h2>
+        <p>Bu durağın 400 metre yakınından geçen güncel bir hat bulunmuyor. Haritadan yakındaki başka bir durağı seç.</p>
+        <p><a class="dugme ikincil" href="{{ url_for('public.harita') }}">{{ m.ikon('harita') }} Haritayı aç</a></p>
+        {% else %}
+        <h2>Uygun yolculuk bulunamadı</h2>
+        <p>Bugün ve yarın için en çok iki aktarmayla bir yol yok. Yakındaki daha büyük bir durakla dene.</p>
+        <p><a class="dugme ikincil" href="{{ url_for('public.harita') }}">{{ m.ikon('harita') }} Haritayı aç</a></p>
+        {% endif %}
+    </div>
+
+    {% elif sonuc %}
+    <div class="bolum-baslik">
+        <div><h2>{{ sonuc.secenekler|length }} seçenek</h2><p class="soluk">{{ an|tarih(True) }} sonrası kalkışlar</p></div>
+        <nav class="cipler" aria-label="Sıralama">
+            {% for k, ad in siralamalar.items() %}<a class="cip{{ ' secili' if k == siralama }}" {% if k == siralama %}aria-current="true"{% endif %} href="{{ url_for('public.nasil_giderim', nereden=nereden, nereye=nereye, zaman=zaman or none, sirala=k) }}">{{ ad }}</a>{% endfor %}
+        </nav>
+    </div>
+    {% for e, alan, ad in ((sonuc.nereden, 'nereden', 'kalkış'), (sonuc.nereye, 'nereye', 'varış')) if e.adlar %}
+    <p class="kucuk soluk" style="margin-bottom: 12px;">“{{ e.metin }}” {{ ad }}ı birden çok yere uyuyor; hepsi arandı: {% for s in e.adlar %}<a href="{{ url_for('public.nasil_giderim', nereden=s if alan == 'nereden' else nereden, nereye=s if alan == 'nereye' else nereye, zaman=zaman or none, sirala=siralama) }}">{{ s }}</a>{{ ', ' if not loop.last }}{% endfor %}</p>
+    {% endfor %}
+
+    <div class="hat-duzen">
+        <div class="liste" id="secenekler">
+            {% for s in sonuc.secenekler %}
+            {% set acik = loop.index0 == (anlatim.no if anlatim else 0) %}
+            <details class="kart yolculuk" name="yolculuk" data-no="{{ loop.index0 }}" {% if acik %}open{% endif %}>
+                <summary>
+                    <span class="yol-saat"><strong>{{ s.kalkis|saat }} – {{ s.varis|saat('yukari') }}</strong><span class="yol-sure">{{ s.sure }} dk</span></span>
+                    <span class="yol-zincir">
+                        {% for b in s.bacaklar %}{% if b.tur == 'otobus' %}<span class="hat-kodu mini">{{ b.desen.hat_kodu }}</span>{% else %}<span class="yol-yuru">{{ m.ikon('yuru') }}<span class="gizli-metin">yürü</span></span>{% endif %}{% if not loop.last %}<span aria-hidden="true">›</span>{% endif %}{% endfor %}
+                        <span class="soluk kucuk">{{ m.aktarma_metni(s) }}{% if s.yuruyus %} · {{ s.yuruyus }} m yürüme{% endif %}</span>
+                    </span>
+                </summary>
+                <ol class="adimlar">
+                    {% for b in s.bacaklar %}
+                    {% if b.tur == 'yuru' %}
+                    <li class="yuru"><span class="adim-saat">{{ b.basla|saat('asagi' if loop.first else 'yukari') }}</span><div>{% if b.bas.ad == b.bit.ad %}Aynı adlı yakındaki durağa geç: {% else %}Yürü: {% endif %}<strong>{{ b.bit.ad|tr_baslik }}</strong><br><span class="soluk kucuk">yaklaşık {{ b.mesafe }} m, {{ [1, (b.bitir - b.basla)|round|int]|max }} dk</span></div></li>
+                    {% else %}
+                    <li><span class="adim-saat">{{ b.basla|saat }}</span><div>
+                        <a class="hat-kodu mini" href="{{ url_for('public.hat_detay', hat_id=b.desen.hat_id) }}">{{ b.desen.hat_kodu }}</a> {{ b.desen.yon }} – bin: <strong>{{ b.bas.ad|tr_baslik }}</strong>
+                        <br><span class="soluk kucuk">{{ b.desen.hat_adi|guzergah_adi }}</span>
+                        <br><span class="soluk kucuk">Hattın ilk durağından kalkış: {{ b.ilk_kalkis|saat }}</span>
+                        {% if b.durak_sayisi > 1 %}<details class="ara-durak"><summary>{{ b.durak_sayisi }} durak, yaklaşık {{ (b.bitir - b.basla)|round|int }} dk</summary><ul>{% for n in b.ara_duraklar %}<li>{{ n.ad|tr_baslik }}</li>{% endfor %}</ul></details>{% else %}<br><span class="soluk kucuk">1 durak</span>{% endif %}
+                    </div></li>
+                    <li class="in"><span class="adim-saat">{{ b.bitir|saat('yukari') }}</span><div>İn: <strong>{{ b.bit.ad|tr_baslik }}</strong></div></li>
+                    {% endif %}
+                    {% endfor %}
+                </ol>
+                {% if anlatim and anlatim.no == loop.index0 %}
+                <div class="anlatim" id="anlatim"><p>{{ anlatim.metin|ai_metin }}</p>{% if anlatim.yapay_zeka %}<p class="kucuk soluk">Yapay zekâ bu metinde yalnızca yukarıdaki planı anlattı.</p>{% endif %}</div>
+                {% elif ai_var and s.otobusler %}
+                <form method="POST" action="{{ url_for('public.ai_yol_tarifi') }}#anlatim"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="nereden" value="{{ nereden }}"><input type="hidden" name="nereye" value="{{ nereye }}"><input type="hidden" name="zaman" value="{{ an.strftime('%Y-%m-%dT%H:%M') }}"><input type="hidden" name="sirala" value="{{ siralama }}"><input type="hidden" name="no" value="{{ loop.index0 }}">
+                    <button class="dugme ikincil kucuk">{{ m.ikon('mesaj') }} Bana anlat</button>
+                </form>
+                {% endif %}
+            </details>
+            {% endfor %}
+            {% if sonuc.saatsiz %}
+            <div class="kart"><h3>Saati hesaplanamayan direkt hatlar</h3>
+                <ul style="margin-top: 10px;" class="liste">{% for h, bin, in_ in sonuc.saatsiz %}<li>{{ m.hat_kodu(h, True) }} {{ bin|tr_baslik }} → {{ in_|tr_baslik }}</li>{% endfor %}</ul>
+                <p class="kucuk soluk" style="margin-top: 10px;">Bu hatların yön veya tarife bilgisi eksik; binmeden önce şoföre sor.</p></div>
             {% endif %}
+            <p class="kucuk soluk">Kalkış saatleri ilk duraktaki tarifeden, ara durak saatleri mesafeden tahmin edilir; trafiğe göre değişebilir. Durakta birkaç dakika erken ol. Resmî tatiller algılanmaz.</p>
+        </div>
+        <div class="yapisik">
+            <div id="rotaHaritasi" class="harita-kutu" style="height: 600px; max-height: 75vh;"></div>
+            <script type="application/json" id="rotaVerisi">{{ harita_verisi|tojson }}</script>
+            <script>rotaHaritasi("rotaHaritasi", veriOku("rotaVerisi"), "#secenekler > details");</script>
         </div>
     </div>
     {% endif %}

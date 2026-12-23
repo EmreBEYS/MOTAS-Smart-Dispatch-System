@@ -18,7 +18,8 @@ Kurulum için aşağıdaki "Installation" bölümündeki komutları sırayla ça
 
 ## For passengers
 
-- **Direct route finder:** which line to take, in which direction, where to get on and off, and the next departure
+- **Route planner:** direct and transfer trips (up to two changes) with walking distances, departure times and a map; sort by
+  arrival, number of changes or walking. Plan for now or for a later time, starting from a stop or your location
 - **Line pages:** timetable by day type with the next trip highlighted, stops in order, and the route on a map
 - **Stop map and nearby stops:** Leaflet + OpenStreetMap; the visitor's location is sent in the request body, never in a URL
 - **Turkish-aware search:** `inonu` finds `İNÖNÜ`, with suggestions while typing
@@ -65,9 +66,15 @@ Kurulum için aşağıdaki "Installation" bölümündeki komutları sırayla ça
 | Backend | Python, Flask, SQLAlchemy, Flask-Migrate, WTForms |
 | Database | PostgreSQL |
 | Frontend | Jinja templates, plain CSS and JavaScript, Leaflet |
-| Optional | OpenAI API (transfer suggestions), Open-Meteo (weather) |
+| Optional | OpenAI API (explains a planned trip in plain language), Open-Meteo (weather) |
 | Running | Gunicorn, Docker Compose |
 | Tests | pytest on SQLite and PostgreSQL |
+
+## How the route planner works
+
+`rota_agi.py` loads directions, stop sequences, timetables and walking links into memory. `route_planner.py` runs
+RAPTOR (Delling, Pajor and Werneck) on it: each round allows one more vehicle, so the earliest arrival is known for every number of changes. A change needs a four-minute margin and must save
+at least eight minutes to be suggested. The tests compare its results with a separate Dijkstra implementation.
 
 Security: hashed passwords, CSRF protection on every form, rate limits, validated uploads, and roles read from the
 database on each request.
@@ -98,7 +105,8 @@ python app.py                        # http://127.0.0.1:5001
   the app then refuses to start with the sample `SECRET_KEY`.
 - First administrator: sign up at `/register`, then `flask --app app rol-ver you@example.com admin`.
   Other roles can be changed from the admin panel.
-- `OPENAI_API_KEY` is optional; it only adds transfer suggestions when no direct route exists.
+- `OPENAI_API_KEY` is optional. The model only explains a trip that the planner has already found; it never sees what the
+  visitor typed, and an answer that mentions a line or time outside the plan is discarded.
 
 ## Docker
 
@@ -159,7 +167,7 @@ motas_app/
   yetki.py              session and role checks
   hatalar.py            central error pages
   blueprints/           public, auth, api, admin/
-  services/             route_planner, ai_assistant, export, ulasim, konum, hava, dosya, denetim
+  services/             route_planner, rota_agi, ai_assistant, export, ulasim, konum, hava, dosya, denetim
 migrations/             Flask-Migrate (Alembic) versions
 database/               data import and one-off maintenance scripts
 templates/  static/     user interface
@@ -173,12 +181,13 @@ Dockerfile  docker-compose.yml
 
 Known limits:
 
-- Only direct routes are found; routes with transfers are planned (Phase 5).
-- Times are departures from a line's first stop, not arrival predictions. There is no live vehicle tracking.
+- Departure times come from the timetable at a line's first stop. Times at later stops are estimated from distance, because
+  the source data has no arrival times. There is no live vehicle tracking.
+- The planner allows at most two changes and 400 m between stops, so some remote villages have no result.
 - Public holidays are not detected automatically.
 - The Docker setup has not been tested yet.
 
-Next steps, including transfers, live tracking and occupancy prediction, are in [ROADMAP.md](ROADMAP.md) (Turkish).
+Next steps, including live tracking and occupancy prediction, are in [ROADMAP.md](ROADMAP.md) (Turkish).
 
 ---
 

@@ -27,7 +27,7 @@ def create_app(ayarlar=None):
 
     from . import cli, filtreler, hatalar, yetki
     from .blueprints import admin, api, auth, public
-    from .services import denetim  # noqa: F401  (denetim kaydı dinleyicisini bağlar)
+    from .services import denetim, rota_agi  # noqa: F401  (oturum dinleyicilerini bağlar)
 
     yetki.kur(app)
     filtreler.kur(app)

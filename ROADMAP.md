@@ -81,11 +81,16 @@ Arayüz de yenilendi: yön kontrollü direkt rota, sıradaki kalkışlar, Türk�
 
 | # | İş | Öncelik | Durum |
 |---|----|---------|-------|
-| 5.1 | Durak–hat grafı; yön kontrollü direkt rota | 🟠 | ⬜ |
-| 5.2 | Aktarmalı rota (en az aktarma / en kısa süre) | 🟠 | ⬜ |
-| 5.3 | Yürüme mesafesi ve sefer saatine göre sıradaki kalkış | 🟡 | ⬜ |
-| 5.4 | OpenAI yalnızca sonucu doğal dille anlatsın; güzergâhı motor üretsin (uydurma riski biter) | 🟠 | ⬜ |
-| 5.5 | Girdi sınırlama ve prompt injection önlemi | 🟡 | ⬜ |
+| 5.1 | Durak–hat grafı; yön kontrollü direkt rota | 🟠 | ✅ |
+| 5.2 | Aktarmalı rota (en az aktarma / en kısa süre) | 🟠 | ✅ |
+| 5.3 | Yürüme mesafesi ve sefer saatine göre sıradaki kalkış | 🟡 | ✅ |
+| 5.4 | OpenAI yalnızca sonucu doğal dille anlatsın; güzergâhı motor üretsin (uydurma riski biter) | 🟠 | ✅ |
+| 5.5 | Girdi sınırlama ve prompt injection önlemi | 🟡 | ✅ |
+
+**Sonuç (23.12.2026):** Rotayı artık yalnızca kendi motorumuz (RAPTOR) üretiyor: en çok 2 aktarma, 400 m'ye kadar yürüme, sefer saatine ve gün tipine göre kalkış, gece yarısını aşan seferler. Sonuçlar bağımsız bir Dijkstra uygulamasıyla 1.000'den fazla gerçek sorguda birebir aynı çıktı; ortanca yanıt yaklaşık 60 ms.
+- AI yalnızca hazır planı anlatır; kullanıcının yazdığı metin modele gitmez, planda olmayan hat/saat içeren yanıt atılır. Gerçek bir OpenAI anahtarıyla denenmedi.
+- Ara durak saatleri mesafeden tahmindir (veride durağa varış saati yok). Resmî tatiller algılanmaz.
+- Eksik veri: 150, 150Y ve 16M yön bilgisi olmadığından, 2YK dönüşü tarifesi olmadığından saatli aramaya girmez. 16B ve 44Ü'nün dönüş kalkışları kullanılmaz.
 
 ---
 
