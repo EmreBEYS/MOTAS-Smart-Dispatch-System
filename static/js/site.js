@@ -219,3 +219,35 @@ document.querySelectorAll("[data-oneri]").forEach(girdi => {
         }
     });
 });
+
+/* "Konumumdan başla": konum yalnızca en yakın durağı bulmak için POST ile gönderilir,
+   adrese durak adı yazılır */
+document.querySelectorAll("[data-konumdan]").forEach(dugme => {
+    const form = dugme.form;
+    const durum = form.querySelector("[data-konum-durum]");
+    const yaz = metin => { durum.textContent = metin; durum.hidden = false; };
+    dugme.addEventListener("click", () => {
+        if (!navigator.geolocation) return yaz("Tarayıcın konum paylaşımını desteklemiyor.");
+        dugme.disabled = true;
+        yaz("Konumun alınıyor…");
+        navigator.geolocation.getCurrentPosition(async k => {
+            try {
+                const yanit = await fetch("/api/yakin-duraklar", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json", "X-CSRFToken": document.querySelector("meta[name=csrf-token]").content },
+                    body: JSON.stringify({ lat: k.coords.latitude, lon: k.coords.longitude })
+                });
+                const veri = await yanit.json();
+                if (!yanit.ok) throw new Error(veri.hata);
+                form.elements.nereden.value = veri[0].ad + " (" + veri[0].kod + ")";
+                yaz("En yakın durak: " + veri[0].ad + ", " + veri[0].mesafe + " m");
+            } catch (hata) {
+                yaz(hata.message || "En yakın durak bulunamadı.");
+            }
+            dugme.disabled = false;
+        }, () => {
+            yaz("Konum alınamadı. Tarayıcıdan izin verip tekrar dene.");
+            dugme.disabled = false;
+        }, { enableHighAccuracy: true, timeout: 10000 });
+    });
+});

@@ -7,7 +7,7 @@ import pytest
 
 from motas_app.metin import guzergah_adi, hat_sira_anahtari, sade, tr_baslik
 from motas_app.models import Durak, Duyuru, Hat, KayipEsya, SikayetTalep
-from motas_app.services import ai_assistant, hava, route_planner, ulasim
+from motas_app.services import hava, ulasim
 from tests.conftest import bul, csrf_token, gonder
 
 
@@ -81,50 +81,6 @@ def test_siradaki_kalkis(app):
     assert [(s.hour, dk) for s, dk in k] == [(12, 30), (18, 390)]
     assert not ulasim.siradaki_kalkislar([hat_id], 3, carsamba.replace(hour=23))[hat_id, "Gidiş"]
     assert ulasim.bugunun_gun_tipi(carsamba.replace(day=26)) == "Hafta Sonu"
-
-
-# ---------------- rota bulucu
-
-def _rotalar(a, b):
-    return route_planner.direkt_rotalar(a, b)[0]
-
-
-def test_rota_yonu_dogru_secer(app):
-    gidis, donus = _rotalar("maliye", "masti")[0], _rotalar("MAŞTİ", "Maliye")[0]
-    assert (gidis.hat.hat_kodu, gidis.yon, gidis.durak_sayisi) == ("11A", "Gidiş", 2)
-    assert (donus.yon, donus.binis.durak_kodu) == ("Dönüş", "10003")
-
-
-def test_rota_yonsuz_hat_kesin_degil(app):
-    r = _rotalar("çöşnük", "maliye")[0]
-    assert r.hat.hat_kodu == "2B" and not r.yon_kesin and r.yon is None
-
-
-def test_rota_bulunamayan_durum(app):
-    assert _rotalar("çöşnük", "maşti") == []
-    assert route_planner.direkt_rotalar("zzz", "maşti") == ([], False, True)
-    assert _rotalar("maliye", "maliye") == []
-
-
-def test_nasil_giderim_sayfasi(client):
-    assert "Aktarmasız 1 seçenek" in client.get("/nasil-giderim?nereden=maliye&nereye=maşti").text
-    r = client.get("/nasil-giderim?nereden=<script>x</script>&nereye=maşti")
-    assert "<script>x" not in r.text and "durak bulunamadı" in r.text
-
-
-# ---------------- AI
-
-def test_ai_cevabi_escape_edilir(client, monkeypatch):
-    monkeypatch.setattr(ai_assistant, "oneri_al", lambda a, b: "<script>alert(1)</script>**kalın**\n* madde")
-    html = gonder(client, "/ai-yol-tarifi", {"nereden": "<b>x</b>", "nereye": "B"}).text
-    assert "<script>alert(1)" not in html and "&lt;script&gt;" in html and "<b>x</b>" not in html
-    assert "kalın<br>• madde" in html
-
-
-def test_ai_anahtari_yoksa_dugme_yok_ve_ayrinti_sizmaz(client):
-    assert "Yapay zekâdan" not in client.get("/nasil-giderim?nereden=çöşnük&nereye=maşti").text
-    html = gonder(client, "/ai-yol-tarifi", {"nereden": "A", "nereye": "B"}).text
-    assert "alınamıyor" in html and "API" not in html
 
 
 # ---------------- API

@@ -104,3 +104,41 @@ function konumSecici(id, enlemAlani, boylamAlani) {
     boylamAlani.addEventListener("change", alanlardan);
     alanlardan();
 }
+
+/* Yol tarifi: açık olan yolculuğu çizer; başka yolculuk açılınca harita değişir */
+function rotaHaritasi(id, yolculuklar, secici) {
+    const harita = haritaKur(id);
+    const katman = L.layerGroup().addTo(harita);
+    const renkler = ["#00406d", "#c2410c", "#2f6b2f"];
+
+    function ciz(no) {
+        katman.clearLayers();
+        const sinir = [];
+        let arac = 0;
+        yolculuklar[no].forEach(b => {
+            const cizgi = b.cizgi.filter(p => p[0] !== null);
+            if (!cizgi.length) return;
+            const yaya = b.tur === "yuru";
+            const renk = yaya ? "#51606d" : renkler[arac++ % renkler.length];
+            L.polyline(cizgi, { color: renk, weight: yaya ? 4 : 6, opacity: 0.85, dashArray: yaya ? "2 9" : null }).addTo(katman);
+            if (!yaya) {
+                [[cizgi[0], b.bas, "bin"], [cizgi[cizgi.length - 1], b.bit, "in"]].forEach(([p, ad, is]) => {
+                    const metin = document.createElement("span");
+                    metin.textContent = b.kod + " – " + is + ": " + ad;
+                    durakNoktasi(p[0], p[1], renk, 8).bindPopup(metin).addTo(katman);
+                });
+            }
+            sinir.push(...cizgi);
+        });
+        if (sinir.length) harita.fitBounds(sinir, { padding: [30, 30] });
+    }
+
+    const kutular = [...document.querySelectorAll(secici)];
+    kutular.forEach(k => k.addEventListener("toggle", () => {
+        if (!k.open) return;
+        // name="yolculuk" desteklemeyen tarayıcılarda da tek yolculuk açık kalsın
+        kutular.forEach(d => { if (d !== k) d.open = false; });
+        ciz(Number(k.dataset.no));
+    }));
+    ciz(Number((kutular.find(k => k.open) || kutular[0]).dataset.no));
+}

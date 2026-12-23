@@ -6,7 +6,7 @@ from sqlalchemy import func, or_, select
 from ...extensions import db
 from ...forms import DurakForm
 from ...models import Durak, Hat, HatYonu, Sefer
-from ...services import denetim, ulasim
+from ...services import denetim, rota_agi, ulasim
 from ...services.export import excel_gonder
 from ...services.konum import KonumHatasi, konum_tablosu_oku, konumlari_yaz
 from . import bp
@@ -128,6 +128,7 @@ def konum_ice_aktar():
         denetim.toplu_kaydet(db.session, "duraklar", "Toplu konum yükleme",
                              {"guncellenen": guncellenen, "uzerine_yaz": uzerine})
     db.session.commit()
+    rota_agi.sifirla()  # toplu güncelleme ORM olaylarından geçmez
     flash(f"{guncellenen} durağın konumu kaydedildi. {len(bilinmeyen)} bilinmeyen durak kodu, "
           f"{len(hatalar)} hatalı satır atlandı.", "success")
     for hata in hatalar[:10]:

@@ -27,6 +27,7 @@
     'kar': '<path d="M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9M9.500 4.500 12 7l2.500-2.500M9.500 19.500 12 17l2.500 2.500"/>',
     'duraklat': '<path d="M9 6v12M15 6v12"/>',
     'oynat': '<path d="M8 5.500v13l10-6.500z"/>',
+    'yuru': '<circle cx="13" cy="4.500" r="1.800"/><path d="M13 8.500 10.500 14l3 2.500V21M10.500 14 8 21M13 8.500l3 3.500h2.500M13 8.500 8.500 10.500V13"/>',
     'pano': '<rect x="4" y="4" width="7" height="7" rx="1.500"/><rect x="13" y="4" width="7" height="7" rx="1.500"/><rect x="4" y="13" width="7" height="7" rx="1.500"/><rect x="13" y="13" width="7" height="7" rx="1.500"/>'
 } %}
 {% macro ikon(ad) %}<svg class="ikon" viewBox="0 0 24 24" aria-hidden="true">{{ IKONLAR[ad]|safe }}</svg>{% endmacro %}
@@ -78,13 +79,23 @@
 </div>
 {% endmacro %}
 
-{% macro rota_formu(nereden, nereye) %}
+{% macro rota_formu(nereden, nereye, zaman=None, siralama='hizli') %}
 <form class="rota-formu" action="{{ url_for('public.nasil_giderim') }}">
     <div class="planla-alanlar">
         {{ yer_alani('nereden', 'Nereden', nereden, 'Örn: Maliye Durağı') }}
         <button type="button" class="dugme ikincil degistir" data-degistir title="Kalkış ve varışı değiştir">{{ ikon('degistir') }}<span class="gizli-metin">Kalkış ve varışı değiştir</span></button>
         {{ yer_alani('nereye', 'Nereye', nereye, 'Örn: Maşti') }}
     </div>
+    {% if zaman is not none %}
+    <div class="rota-ek">
+        <div class="alan"><label for="zaman">Kalkış zamanı</label><input type="datetime-local" id="zaman" name="zaman" value="{{ zaman }}" aria-describedby="zaman-not"><span class="kucuk soluk" id="zaman-not">Boş bırakırsan şimdi</span></div>
+        <button type="button" class="dugme ikincil" data-konumdan>{{ ikon('nisan') }} Konumumdan başla</button>
+        <input type="hidden" name="sirala" value="{{ siralama }}">
+    </div>
+    <p class="kucuk" role="status" data-konum-durum hidden></p>
+    {% endif %}
     <button class="dugme turuncu">{{ ikon('rota') }} Yol tarifi al</button>
 </form>
 {% endmacro %}
+
+{% macro aktarma_metni(s) %}{% if not s.otobusler %}Yürüyerek{% elif not s.aktarma %}Aktarmasız{% else %}{{ s.aktarma }} aktarma{% endif %}{% endmacro %}

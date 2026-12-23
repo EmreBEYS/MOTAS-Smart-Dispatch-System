@@ -1,5 +1,6 @@
 """Türkçe metin yardımcıları."""
 import re
+import unicodedata
 
 _KUCUK = str.maketrans("Iİ", "ıi")
 _BUYUK = str.maketrans("ıi", "Iİ")
@@ -15,6 +16,13 @@ def tr_kucult(metin):
 def sade(metin):
     """Arama anahtarı: küçük harf, Türkçe karaktersiz, noktalama yerine boşluk."""
     return " ".join(re.sub(r"[^\w]+", " ", tr_kucult(metin).translate(_SADE)).split())
+
+
+def yer_temizle(metin, uzunluk=100):
+    """Kullanıcının yazdığı yer adı: yalnızca harf, rakam ve durak adlarında geçen işaretler
+    kalır; satır sonu, denetim karakteri ve biçimlendirme atılır."""
+    metin = unicodedata.normalize("NFC", (metin or "")[:uzunluk * 4])
+    return " ".join(re.sub(r"[^\w\s.,'’()/-]|_", " ", metin).split())[:uzunluk].strip()
 
 
 def tr_baslik(metin):

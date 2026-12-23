@@ -28,6 +28,7 @@ from werkzeug.security import generate_password_hash
 
 from motas_app import create_app
 from motas_app.extensions import db as _db, limiter
+from motas_app.services import rota_agi
 from motas_app.models import (Durak, Duyuru, Hat, HatDurak, HatYonu, HatYonuDurak, Otobus, Role, Sefer, Sofor, User)
 
 SQLITE = TEST_DB.startswith("sqlite")
@@ -70,6 +71,7 @@ def _app():
 def app(_app, tmp_path):
     _app.config["DUYURU_KLASORU"] = str(tmp_path)
     limiter.reset()
+    rota_agi.sifirla()
     with _app.app_context():
         _db.drop_all()
         _db.create_all()
